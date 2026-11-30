@@ -16,6 +16,8 @@ data_inverters
 
 data_ensemble
 
+data_tariff
+
 data_ctmeter
 
 data_raw

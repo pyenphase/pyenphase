@@ -59,6 +59,33 @@
     ]
   },
   {
+    "type": "ENPOWER",
+    "devices": [
+      {
+        "part_num": "860-01801-r73",
+        "serial_num": "920000000001",
+        "installed": 1788711832,
+        "device_status": ["envoy.global.ok", "prop.done"],
+        "last_rpt_date": 1788712406,
+        "admin_state": 27,
+        "admin_state_str": "ENPWR_STATE_OPER_CLOSED",
+        "created_date": 1788711832,
+        "img_load_date": 1788711832,
+        "img_pnum_running": "2.7.7293_rel/31.47",
+        "communicating": true,
+        "temperature": 83,
+        "comm_level_sub_ghz": 0,
+        "comm_level_2_4_ghz": 0,
+        "mains_admin_state": "closed",
+        "mains_oper_state": "closed",
+        "Enpwr_grid_mode": "multimode-ongrid",
+        "Enchg_grid_mode": "multimode-ongrid",
+        "Enpwr_relay_state_bm": 975,
+        "Enpwr_curr_state_id": 16
+      }
+    ]
+  },
+  {
     "type": "COLLAR",
     "devices": [
       {

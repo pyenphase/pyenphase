@@ -49,6 +49,16 @@ URL_GEN_MODE = "/ivp/ss/gen_mode"
 #: Generator schedule endpoint for :any:`EnvoyGeneratorUpdater`
 URL_GEN_SCHEDULE = "/ivp/ss/gen_schedule"
 
+# Meters data
+ENDPOINT_URL_METERS = "/ivp/meters"
+ENDPOINT_URL_METERS_READINGS = "/ivp/meters/readings"
+
+# Interface configuration
+ENDPOINT_URL_HOME = "/home"
+
+# Include in docs to here
+
+
 #: Valid generator modes for :any:`Envoy.set_generator_mode`
 GENERATOR_MODES: frozenset[str] = frozenset({"off", "on", "auto"})
 
@@ -75,15 +85,6 @@ GENERATOR_EXERCISE_DAYS: tuple[str, ...] = (
     "Sat",
     "Sun",
 )
-
-# Meters data
-ENDPOINT_URL_METERS = "/ivp/meters"
-ENDPOINT_URL_METERS_READINGS = "/ivp/meters/readings"
-
-# Interface configuration
-ENDPOINT_URL_HOME = "/home"
-
-# Include in docs to here
 
 #: List of endpoints reported by :py:meth:`pyenphase.Envoy.fixture_collection`
 #: see :ref:`endpoint JSON<endpoint-json>` for endpoint data descriptions.
