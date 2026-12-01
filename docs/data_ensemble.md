@@ -98,7 +98,7 @@ print(status)
 |                                                                        |                                                                          |                                                             |       |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------- | ----- |
 | endpoint                                                               | [`/ivp/ensemble/dry_contacts`](endpoint_json.md#ivpensembledry_contacts) |                                                             |       |
-| json path                                                              | $dry_contacts[*]                                                         |                                                             |       |
+| json path                                                              | $.dry_contacts[*]                                                        |                                                             |       |
 |                                                                        |
 | {py:class}`class data <pyenphase.EnvoyData.dry_contact_status>`        | json node                                                                | uom                                                         | Notes |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactStatus.id`     | id                                                                       |                                                             |       |
@@ -109,7 +109,7 @@ print(status)
 |                                                                                        |                                                                              |                                                             |       |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ----- |
 | endpoint                                                                               | [`/ivp/ss/dry_contact_settings`](endpoint_json.md#ivpssdry_contact_settings) |                                                             |       |
-| json path                                                                              | $dry_contacts[*]                                                             |                                                             |       |
+| json path                                                                              | $.dry_contacts[\*][*]                                                        |                                                             |       |
 |                                                                                        |
 | {py:class}`class data <pyenphase.EnvoyData.dry_contact_settings>`                      | json node                                                                    | uom                                                         | Notes |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.id`                   | id                                                                           |                                                             |       |
@@ -127,7 +127,7 @@ print(status)
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.pv_serial_nb`         | pv_serial_nb                                                                 |                                                             |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_high`             | soc_high                                                                     |                                                             |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_low`              | soc_low                                                                      |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.type`                 |                                                                              | {py:class}`~pyenphase.models.dry_contacts.DryContactType`   |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.type`                 | type                                                                         | {py:class}`~pyenphase.models.dry_contacts.DryContactType`   |       |
 
 ## Envoy Encharge data
 
@@ -171,7 +171,7 @@ Provides power data for individual batteries.
 |                                                                             |                                                            |     |       |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------- | --- | ----- |
 | endpoint                                                                    | [`/ivp/ensemble/power`](endpoint_json.md#ivpensemblepower) |     |       |
-| json path                                                                   | $devices:[*]                                               |     |       |
+| json path                                                                   | $.devices:[*]                                              |     |       |
 |                                                                             |
 | {py:class}`class data <pyenphase.EnvoyData.encharge_power >`                | json node                                                  | uom | Notes |
 | {py:attr}`~pyenphase.models.encharge.EnvoyEnchargePower.apparent_power_mva` | apparent_power_mva                                         |     |       |
