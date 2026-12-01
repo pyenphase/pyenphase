@@ -106,28 +106,28 @@ print(status)
 
 ### Dry contact settings data sources
 
-|                                                                                        |                                                                              |                                                             |       |
+| | | | |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ----- | --- |
-| endpoint                                                                               | [`/ivp/ss/dry_contact_settings`](endpoint_json.md#ivpssdry_contact_settings) |                                                             |       |
-| json path                                                                              | $dry_contacts[*]                                                             |                                                             |       |
-|                                                                                        |
-| {py:class}`class data <pyenphase.EnvoyData.dry_contact_settings>`                      | json node                                                                    | uom                                                         | Notes |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.id`                   | id                                                                           |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.black_start`          | black_s_start                                                                |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_end_time`   | essential_end_time                                                           |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_start_time` | essential_start_time                                                         |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.generator_action`     | gen_action                                                                   | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.grid_action`          | grid_action                                                                  | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.load_name`            | load_name                                                                    |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.manual_override`      | "manual_override" == "true"                                                  |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.micro_grid_action`    | micro_grid_action                                                            | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.mode`                 | mode                                                                         | {py:class}`~pyenphase.models.dry_contacts.DryContactMode`   |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.override`             | "override" == "true"                                                         |                                                             |       |     |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.priority`             | priority                                                                     |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.pv_serial_nb`         | pv_serial_nb                                                                 |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_high`             | soc_high                                                                     |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_low`              | soc_low                                                                      |                                                             |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.type`                 |                                                                              | {py:class}`~pyenphase.models.dry_contacts.DryContactType`   |       |
+| endpoint | [`/ivp/ss/dry_contact_settings`](endpoint_json.md#ivpssdry_contact_settings) | | |
+| json path | $dry_contacts[*] | | |
+| |
+| {py:class}`class data <pyenphase.EnvoyData.dry_contact_settings>` | json node | uom | Notes |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.id` | id | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.black_start` | black_s_start | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_end_time` | essential_end_time | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_start_time` | essential_start_time | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.generator_action` | gen_action | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.grid_action` | grid_action | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.load_name` | load_name | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.manual_override` | "manual_override" == "true" | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.micro_grid_action` | micro_grid_action | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.mode` | mode | {py:class}`~pyenphase.models.dry_contacts.DryContactMode` | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.override` | "override" == "true" | | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.priority` | priority | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.pv_serial_nb` | pv_serial_nb | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_high` | soc_high | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_low` | soc_low | | |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.type` | | {py:class}`~pyenphase.models.dry_contacts.DryContactType` | |
 
 ## Envoy Encharge data
 
