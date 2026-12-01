@@ -13,7 +13,7 @@ print(f"{envoy.data.tariff.storage_settings.charge_from_grid}")
 print(status)
 
 mode = EnvoyStorageMode.BACKUP
-status = await envoy.set_storage_mode(mode)
+status = await envoy.set_storage_mode(mode, disable_optimized_schedules=True)
 print(f"{envoy.data.tariff.storage_settings.mode}")
 print(status)
 ```
