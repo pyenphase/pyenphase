@@ -102,7 +102,7 @@ This endpoint provides details on configured devices used by the Envoy. It is no
 
 ### description
 
-This is the endpoint with the inventory of Ensemble devices. Used by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` to identify configured `ENPPOWER`, `ENCHARGE`, `COLLAR` and `C6 COMBINER CONTROLLER` devices.
+This is the endpoint with the inventory of Ensemble devices. Used by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` to identify configured `ENPOWER`, `ENCHARGE`, `COLLAR` and `C6 COMBINER CONTROLLER` devices.
 
 (endpoint_ensemble_inventory_json)=
 

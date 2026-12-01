@@ -1,6 +1,6 @@
 # Enphase Ensemble
 
-Enphase ensemble [^1] provides information on installed battery storage and how it is used for optional EV charging or power provision. The data is provided by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` [updater](updaters.md).
+Enphase ensemble [^1] connects the house to the grid, batteries, solar and stand-by generator. With Enpower, it can switch between grid and backup power. It provides information on installed battery storage and power and dry-contacts. The data is provided by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` [updater](updaters.md).
 
 [^1]: Older name, more recent name `Enphase Energy System`.
 
@@ -11,7 +11,7 @@ Available components are identified by the {py:class}`pyenphase.const.SupportedF
 
 ## Enphase Enpower
 
-The Enphase Enpower [^2] connects the home to grid power, the Encharge storage system, and solar PV. Information on it can be obtained from the data available in {py:class}`pyenphase.EnvoyData.enpower` record. It can control dry-contacts (relays) that can be used to control devices based on the state of the grid connectivity.
+The Enphase Enpower [^2] connects the home to grid power, the Encharge storage system, solar PV, and stand-by generator. Information on the ENpower device can be obtained from the data available in {py:class}`pyenphase.EnvoyData.enpower` record. It can control dry-contacts (relays) that can be used to control loads based on the state of the grid connectivity.
 
 [^2]: Older Name, more recent name IQ System Controller
 
@@ -59,8 +59,6 @@ print(status)
 
 ### Enpower data source
 
-Data for the Enpower device.
-
 |                                                                            |                                                                    |     |                                      |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ------------------------------------ |
 | endpoint                                                                   | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |                                      |
@@ -86,9 +84,7 @@ Data for the Enpower device.
 | {py:attr}`~pyenphase.models.enpower.EnvoyEnpower.temperature_unit`         | "F"                                                                |     |                                      |
 | {py:attr}`~pyenphase.models.enpower.EnvoyEnpower.zigbee_dongle_fw_version` | zigbee_dongle_fw_version                                           |     | Firmware 8+ does not have this field |
 
-### Dry contacts data sources
-
-Dry Contact status information is available in {py:attr}`~pyenphase.EnvoyData.dry_contact_status` .
+### Dry contacts status data sources
 
 |                                                                        |                                                                          |                                                             |       |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------- | ----- |
@@ -99,7 +95,7 @@ Dry Contact status information is available in {py:attr}`~pyenphase.EnvoyData.dr
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactStatus.id`     | id                                                                       |                                                             |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactStatus.status` | status                                                                   | {py:class}`~pyenphase.models.dry_contacts.DryContactStatus` |       |
 
-Dry Contact setting information is available in {py:attr}`~pyenphase.EnvoyData.dry_contact_settings`
+### Dry contact settings data sources
 
 |                                                                                        |                                                                                               |                                                             |       |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----- | --- |
@@ -133,7 +129,7 @@ The Enphase Encharge controls battery charge and discharge. Information on it ca
 |                                                                              |                                                                    |     |                                    |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ---------------------------------- |
 | endpoint                                                                     | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |                                    |
-| json path                                                                    | [?(@.type=='ENCHARGE']                                             |     |                                    |
+| json path                                                                    | $[?(@.type=='ENCHARGE']                                            |     |                                    |
 |                                                                              |
 | {py:class}`class data <pyenphase.EnvoyData.encharge_inventory>`              | json node                                                          | uom | Notes                              |
 | {py:attr}`~pyenphase.models.encharge.EnvoyEncharge.admin_state`              | admin_state                                                        |     |                                    |
@@ -166,7 +162,7 @@ Provides power data for individual batteries.
 |                                                                             |                                                            |     |       |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------- | --- | ----- |
 | endpoint                                                                    | [`/ivp/ensemble/power`](endpoint_json.md#ivpensemblepower) |     |       |
-| json path                                                                   | devices:[*]                                                |     |       |
+| json path                                                                   | $devices:[*]                                               |     |       |
 |                                                                             |
 | {py:class}`class data <pyenphase.EnvoyData.encharge_power >`                | json node                                                  | uom | Notes |
 | {py:attr}`~pyenphase.models.encharge.EnvoyEnchargePower.apparent_power_mva` | apparent_power_mva                                         |     |       |
@@ -450,7 +446,7 @@ Both ACB control methods require ACB support on the gateway and validate inputs 
 |                                                             |                                                                                                                                                    |                                                   |                    |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------ |
 | endpoint                                                    | [`/inventory.json?deleted=1`](endpoint_json.md#endpoint_inventory) and [`/api/v1/production/inverters`](endpoint_json.md#apiv1productioninverters) |                                                   |                    |
-| json path                                                   | $[?(@.Type=="acb"] and and $[?(@.devType==11]                                                                                                      |                                                   |                    |
+| json path                                                   | $[?(@.Type=="acb"] and $[?(@.devType==11]                                                                                                          |                                                   |                    |
 |                                                             |
 | {py:class}`class data <pyenphase.EnvoyData.acb_inventory>`  | json node                                                                                                                                          | uom                                               | Notes              |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.serial_num`        | serial_num                                                                                                                                         |                                                   |                    |
