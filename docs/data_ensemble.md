@@ -21,7 +21,9 @@ The Envoy class provides methods to control grid connectivity and dry-contacts.
 Use with care and only if fully aware of the impact!
 ```
 
-Use {py:meth}`~pyenphase.Envoy.go_off_grid` and {py:meth}`~pyenphase.Envoy.go_on_grid` to control the grid connection.
+- control the grid connection.
+  - {py:meth}`~pyenphase.Envoy.go_off_grid`
+  - {py:meth}`~pyenphase.Envoy.go_on_grid`
 
 ```python
         status = await envoy.go_off_grid()
@@ -35,7 +37,9 @@ Use {py:meth}`~pyenphase.Envoy.go_off_grid` and {py:meth}`~pyenphase.Envoy.go_on
 
 ```
 
-Use {py:meth}`~pyenphase.Envoy.open_dry_contact` and {py:meth}`~pyenphase.Envoy.close_dry_contact` to control the dry contacts.
+- control the dry contacts.
+  - {py:meth}`~pyenphase.Envoy.open_dry_contact`
+  - {py:meth}`~pyenphase.Envoy.close_dry_contact`
 
 ```python
 status = await envoy.close_dry_contact(id)
@@ -46,7 +50,12 @@ status = await envoy.open_dry_contact(id)
 print(f"{envoy.data.dry_contact_status[id].status}")
 ```
 
-Use {py:meth}`~pyenphase.Envoy.update_dry_contact` to update dry-contact settings.
+- update dry-contact settings.
+  - {py:meth}`~pyenphase.Envoy.update_dry_contact`
+
+```{note}
+Each call sends all settings of the relay, based on the values from the last envoy.update(). Call envoy.update() before each partial update, or combine the changes for a relay in one call. Otherwise a later update can overwrite an earlier one.
+```
 
 ```python
 new_setting: dict[str, Any] = {}
@@ -62,7 +71,7 @@ print(status)
 |                                                                            |                                                                    |     |                                      |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ------------------------------------ |
 | endpoint                                                                   | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |                                      |
-| json path                                                                  | [?(@.type=='ENPOWER']                                              |     |                                      |
+| json path                                                                  | $[?(@.type=='ENPOWER')].devices[*]                                 |     |                                      |
 |                                                                            |
 | {py:class}`class data <pyenphase.EnvoyData.enpower>`                       | json node                                                          | uom | Notes                                |
 | {py:attr}`~pyenphase.models.enpower.EnvoyEnpower.grid_mode`                | Enpwr_grid_mode                                                    |     |                                      |
@@ -97,28 +106,28 @@ print(status)
 
 ### Dry contact settings data sources
 
-| | | | |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----- | --- |
-| endpoint | [`/ivp/ss/ensemble/dry_contact_settings`](endpoint_json.md#ivpssensembledry_contact_settings) | | |
-| json path | $dry_contacts[*] | | |
-| |
-| {py:class}`class data <pyenphase.EnvoyData.dry_contact_settings>` | json node | uom | Notes |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.id` | id | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.black_start` | black_s_start | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_end_time` | essential_end_time | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_start_time` | essential_start_time | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.generator_action` | generator_action | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.grid_action` | grid_action | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.load_name` | load_name | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.manual_override` | "manual_override" == "true" | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.micro_grid_action` | micro_grid_action | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.mode` | mode | {py:class}`~pyenphase.models.dry_contacts.DryContactMode` | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.override` | "override" == "true" | | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.priority` | priority | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.pv_serial_nb` | pv_serial_nb | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_high` | soc_high | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_low` | soc_low | | |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.type` | | {py:class}`~pyenphase.models.dry_contacts.DryContactType` | |
+|                                                                                        |                                                                              |                                                             |       |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ----- | --- |
+| endpoint                                                                               | [`/ivp/ss/dry_contact_settings`](endpoint_json.md#ivpssdry_contact_settings) |                                                             |       |
+| json path                                                                              | $dry_contacts[*]                                                             |                                                             |       |
+|                                                                                        |
+| {py:class}`class data <pyenphase.EnvoyData.dry_contact_settings>`                      | json node                                                                    | uom                                                         | Notes |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.id`                   | id                                                                           |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.black_start`          | black_s_start                                                                |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_end_time`   | essential_end_time                                                           |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.essential_start_time` | essential_start_time                                                         |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.generator_action`     | gen_action                                                                   | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.grid_action`          | grid_action                                                                  | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.load_name`            | load_name                                                                    |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.manual_override`      | "manual_override" == "true"                                                  |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.micro_grid_action`    | micro_grid_action                                                            | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.mode`                 | mode                                                                         | {py:class}`~pyenphase.models.dry_contacts.DryContactMode`   |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.override`             | "override" == "true"                                                         |                                                             |       |     |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.priority`             | priority                                                                     |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.pv_serial_nb`         | pv_serial_nb                                                                 |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_high`             | soc_high                                                                     |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_low`              | soc_low                                                                      |                                                             |       |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.type`                 |                                                                              | {py:class}`~pyenphase.models.dry_contacts.DryContactType`   |       |
 
 ## Envoy Encharge data
 
@@ -129,7 +138,7 @@ The Enphase Encharge controls battery charge and discharge. Information on it ca
 |                                                                              |                                                                    |     |                                    |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ---------------------------------- |
 | endpoint                                                                     | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |                                    |
-| json path                                                                    | $[?(@.type=='ENCHARGE']                                            |     |                                    |
+| json path                                                                    | $[?(@.type=='ENCHARGE')].devices[*]                                |     |                                    |
 |                                                                              |
 | {py:class}`class data <pyenphase.EnvoyData.encharge_inventory>`              | json node                                                          | uom | Notes                              |
 | {py:attr}`~pyenphase.models.encharge.EnvoyEncharge.admin_state`              | admin_state                                                        |     |                                    |
@@ -200,7 +209,7 @@ Provides power data for individual batteries.
 |                                                                      |                                                                    |     |       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ----- |
 | endpoint                                                             | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |       |
-| json path                                                            | [?(@.type=='COLLAR']                                               |     |       |
+| json path                                                            | [?(@.type=='COLLAR')].devices[*]                                   |     |       |
 |                                                                      |
 | {py:class}`class data <pyenphase.EnvoyData.collar>`                  | json node                                                          | uom | Notes |
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.admin_state`          | admin_state                                                        |     |       |
@@ -210,7 +219,7 @@ Provides power data for individual batteries.
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.firmware_version`     | img_pnum_running                                                   |     |       |
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.installed_date`       | installed                                                          |     |       |
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.last_report_date`     | last_rpt_date                                                      |     |       |
-| {py:attr}`~pyenphase.models.collar.EnvoyCollar.serial_number`        | serial_number                                                      |     |       |
+| {py:attr}`~pyenphase.models.collar.EnvoyCollar.serial_number`        | serial_num                                                         |     |       |
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.part_number`          | part_num                                                           |     |       |
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.temperature`          | temperature                                                        |     |       |
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.temperature_unit`     | "C"                                                                |     |       |
@@ -230,9 +239,9 @@ Provides C6 combiner data.
 |                                                                        |                                                                    |     |       |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ----- |
 | endpoint                                                               | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |       |
-| json path                                                              | [?(@.type=='C6 COMBINER CONTROLLER']                               |     |       |
+| json path                                                              | [?(@.type=='C6 COMBINER CONTROLLER')].devices[*]                   |     |       |
 |                                                                        |
-| {py:class}`class data <pyenphase.EnvoyData.collar>`                    | json node                                                          | uom | Notes |
+| {py:class}`class data <pyenphase.EnvoyData.c6cc>`                      | json node                                                          | uom | Notes |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.admin_state`          | admin_state                                                        |     |       |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.admin_state_str`      | admin_state_str                                                    |     |       |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.communicating`        | communicating                                                      |     |       |
@@ -240,7 +249,7 @@ Provides C6 combiner data.
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.firmware_version`     | fw_version                                                         |     |       |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.installed_date`       | installed                                                          |     |       |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.last_report_date`     | last_rpt_date                                                      |     |       |
-| {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.serial_number`        | serial_number                                                      |     |       |
+| {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.serial_number`        | serial_num                                                         |     |       |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.part_number`          | part_num                                                           |     |       |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.dmir_version`         | dmir_version                                                       |     |       |
 
@@ -367,7 +376,7 @@ if schedule := envoy.data.generator_schedule:
 | {py:class}`class data <pyenphase.EnvoyData.generator_schedule>`                      | json node                                                    | uom                    | Notes |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_freq_in_weeks` | exercise_freq_in_weeks                                       |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_start`         | exercise_start                                               | minutes since midnight |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorScheduleexercise_duration.`      | exercise_duration                                            |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_duration.`     | exercise_duration                                            |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_day`           | exercise_day                                                 |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_start_soc`      | default_start_soc                                            |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_stop_soc`       | default_stop_soc                                             |                        |       |
@@ -446,7 +455,7 @@ Both ACB control methods require ACB support on the gateway and validate inputs 
 |                                                             |                                                                                                                                                    |                                                   |                    |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------ |
 | endpoint                                                    | [`/inventory.json?deleted=1`](endpoint_json.md#endpoint_inventory) and [`/api/v1/production/inverters`](endpoint_json.md#apiv1productioninverters) |                                                   |                    |
-| json path                                                   | $[?(@.Type=="acb"] and $[?(@.devType==11]                                                                                                          |                                                   |                    |
+| json path                                                   | $[?(@.Type=="acb")] and $[?(@.devType==11)]                                                                                                        |                                                   |                    |
 |                                                             |
 | {py:class}`class data <pyenphase.EnvoyData.acb_inventory>`  | json node                                                                                                                                          | uom                                               | Notes              |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.serial_num`        | serial_num                                                                                                                                         |                                                   |                    |
@@ -454,13 +463,13 @@ Both ACB control methods require ACB support on the gateway and validate inputs 
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.sleep_enabled`     | sleep_enabled                                                                                                                                      |                                                   |                    |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.charge_status`     | charge_status                                                                                                                                      | {py:class}`~pyenphase.models.acb.ACBChargeStatus` |                    |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.device_status`     | device_status                                                                                                                                      |                                                   |                    |
-| {py:attr}`~pyenphase.models.acb.EnvoyACB.percent_full`      | percent_full                                                                                                                                       |                                                   |                    |
-| {py:attr}`~pyenphase.models.acb.EnvoyACB.max_cell_temp`     | max_cell_temp                                                                                                                                      |                                                   |                    |
+| {py:attr}`~pyenphase.models.acb.EnvoyACB.percent_full`      | percentFull                                                                                                                                        |                                                   |                    |
+| {py:attr}`~pyenphase.models.acb.EnvoyACB.max_cell_temp`     | maxCellTemp                                                                                                                                        |                                                   |                    |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.communicating`     | communicating                                                                                                                                      |                                                   |                    |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.operating`         | operating                                                                                                                                          |                                                   |                    |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.producing`         | producing                                                                                                                                          |                                                   |                    |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.sleep_min_soc`     | sleep_min_soc                                                                                                                                      |                                                   |                    |
 | {py:attr}`~pyenphase.models.acb.EnvoyACB.sleep_max_soc`     | sleep_max_soc                                                                                                                                      |                                                   |                    |
-| {py:attr}`~pyenphase.models.acb.EnvoyACB.last_report_date`  | last_report_date                                                                                                                                   |                                                   | from inverter data |
-| {py:attr}`~pyenphase.models.acb.EnvoyACB.last_report_watts` | last_report_watts                                                                                                                                  |                                                   | from inverter data |
-| {py:attr}`~pyenphase.models.acb.EnvoyACB.max_report_watts`  | max_report_watts                                                                                                                                   |                                                   | from inverter data |
+| {py:attr}`~pyenphase.models.acb.EnvoyACB.last_report_date`  | lastReportDate                                                                                                                                     |                                                   | from inverter data |
+| {py:attr}`~pyenphase.models.acb.EnvoyACB.last_report_watts` | lastReportWatts                                                                                                                                    |                                                   | from inverter data |
+| {py:attr}`~pyenphase.models.acb.EnvoyACB.max_report_watts`  | maxReportWatts                                                                                                                                     |                                                   | from inverter data |

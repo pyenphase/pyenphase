@@ -170,21 +170,21 @@ This is the endpoint with the Enpower dry-contacts (relay) status. Used by the {
 
 ```
 
-(endpoint_ss_ensemble_dry_contact_settings)=
+(endpoint_ss_dry_contact_settings)=
 
-## /ivp/ss/ensemble/dry_contact_settings
+## /ivp/ss/dry_contact_settings
 
-(endpoint_ss_ensemble_dry_contact_settings_description)=
+(endpoint_ss_dry_contact_settings_description)=
 
 ### description
 
 This is the endpoint with the Enpower dry-contacts (relay) settings. Used by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` to provide dry-contact device settings.
 
-(endpoint_ss_ensemble_dry_contact_settings_json)=
+(endpoint_ss_dry_contact_settings_json)=
 
 ### JSON
 
-```{literalinclude} ./json_data/ivp_ss_ensemble_dry_contact_settings.json
+```{literalinclude} ./json_data/ivp_ss_dry_contact_settings.json
 :language: json
 
 ```
