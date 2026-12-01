@@ -273,7 +273,7 @@ This is the endpoint with the stand-by generator mode. Used by the {py:class}`~p
 
 ### description
 
-This is the endpoint with the stand-by generator execercise schedule. Used by the {py:class}`~pyenphase.updaters.generator.EnvoyGeneratorUpdater`.
+This is the endpoint with the stand-by generator exercise schedule. Used by the {py:class}`~pyenphase.updaters.generator.EnvoyGeneratorUpdater`.
 
 (endpoint_ss_gen_schedule_json)=
 

@@ -13,6 +13,7 @@ METERED_NOCT_FALLBACK_TO_INVERTERS = AwesomeVersion("8.2.4264")
 PRODUCTION_TOTAL_IS_NET_CONSUMPTION = AwesomeVersion("8.3.5433")
 STORAGE_CT_FALLBACK_TO_ONE_CHANNEL = AwesomeVersion("8.3.6000")
 
+# URL constants belong after this point
 # Include in docs from here
 
 # System Production
@@ -57,6 +58,7 @@ ENDPOINT_URL_METERS_READINGS = "/ivp/meters/readings"
 ENDPOINT_URL_HOME = "/home"
 
 # Include in docs to here
+# only URL constants belong before this point
 
 
 #: Valid generator modes for :any:`Envoy.set_generator_mode`

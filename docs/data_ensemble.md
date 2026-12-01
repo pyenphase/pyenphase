@@ -173,7 +173,7 @@ Provides power data for individual batteries.
 | endpoint                                                                    | [`/ivp/ensemble/power`](endpoint_json.md#ivpensemblepower) |     |       |
 | json path                                                                   | $.devices:[*]                                              |     |       |
 |                                                                             |
-| {py:class}`class data <pyenphase.EnvoyData.encharge_power >`                | json node                                                  | uom | Notes |
+| {py:class}`class data <pyenphase.EnvoyData.encharge_power>`                 | json node                                                  | uom | Notes |
 | {py:attr}`~pyenphase.models.encharge.EnvoyEnchargePower.apparent_power_mva` | apparent_power_mva                                         |     |       |
 | {py:attr}`~pyenphase.models.encharge.EnvoyEnchargePower.real_power_mw`      | real_power_mw                                              |     |       |
 | {py:attr}`~pyenphase.models.encharge.EnvoyEnchargePower.soc`                | soc                                                        |     |       |
@@ -204,12 +204,12 @@ The MID status is available in the {py:class}`pyenphase.EnvoyData.collar` data.
 
 ### IQ Metered Collar data source
 
-Provides power data for individual batteries.
+Provides IQ Meter Collar inventory and MID state data.
 
 |                                                                      |                                                                    |     |       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ----- |
 | endpoint                                                             | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |       |
-| json path                                                            | [?(@.type=='COLLAR')].devices[*]                                   |     |       |
+| json path                                                            | $[?(@.type=='COLLAR')].devices[*]                                  |     |       |
 |                                                                      |
 | {py:class}`class data <pyenphase.EnvoyData.collar>`                  | json node                                                          | uom | Notes |
 | {py:attr}`~pyenphase.models.collar.EnvoyCollar.admin_state`          | admin_state                                                        |     |       |
@@ -239,7 +239,7 @@ Provides C6 combiner data.
 |                                                                        |                                                                    |     |       |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | ----- |
 | endpoint                                                               | [`/ivp/ensemble/inventory`](endpoint_json.md#ivpensembleinventory) |     |       |
-| json path                                                              | [?(@.type=='C6 COMBINER CONTROLLER')].devices[*]                   |     |       |
+| json path                                                              | $[?(@.type=='C6 COMBINER CONTROLLER')].devices[*]                  |     |       |
 |                                                                        |
 | {py:class}`class data <pyenphase.EnvoyData.c6cc>`                      | json node                                                          | uom | Notes |
 | {py:attr}`~pyenphase.models.c6combiner.EnvoyC6CC.admin_state`          | admin_state                                                        |     |       |
@@ -374,12 +374,12 @@ if schedule := envoy.data.generator_schedule:
 | json path                                                                            | $                                                            |                        |       |
 |                                                                                      |
 | {py:class}`class data <pyenphase.EnvoyData.generator_schedule>`                      | json node                                                    | uom                    | Notes |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_freq_in_weeks` | exercise_freq_in_weeks                                       |                        |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_start`         | exercise_start                                               | minutes since midnight |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_duration.`     | exercise_duration                                            |                        |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_day`           | exercise_day                                                 |                        |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_start_soc`      | default_start_soc                                            |                        |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_stop_soc`       | default_stop_soc                                             |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_freq_in_weeks` | exercise_config.freq_in_weeks                                |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_start`         | exercise_config.start                                        | minutes since midnight |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_duration`      | exercise_config.duration                                     |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_day`           | exercise_config.day                                          |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_start_soc`      | default.start_soc                                            |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_stop_soc`       | default.stop_soc                                             |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.last_updated_by`        | last_updated_by                                              |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.schedule`               | schedule                                                     |                        |       |
 
@@ -429,7 +429,7 @@ Both ACB control methods require ACB support on the gateway and validate inputs 
 |                                                                |                                                                         |     |       |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------- | --- | ----- |
 | endpoint                                                       | [`/production.json?details=1`](endpoint_json.md#productionjsondetails1) |     |       |
-| json path                                                      | `storage[?(@.type=='acb' && @.activeCount > 0)]                         |     |       |
+| json path                                                      | $.storage[?(@.type=='acb' && @.activeCount > 0)]                        |     |       |
 |                                                                |
 | {py:class}`class data <pyenphase.EnvoyData.acb_power>`         | json node                                                               | uom | Notes |
 | {py:attr}`~pyenphase.models.acb.EnvoyACBPower.power`           | wNow                                                                    |     |       |
