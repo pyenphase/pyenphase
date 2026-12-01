@@ -107,7 +107,7 @@ print(status)
 ### Dry contact settings data sources
 
 |                                                                                        |                                                                              |                                                             |       |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ----- | --- |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ----- |
 | endpoint                                                                               | [`/ivp/ss/dry_contact_settings`](endpoint_json.md#ivpssdry_contact_settings) |                                                             |       |
 | json path                                                                              | $dry_contacts[*]                                                             |                                                             |       |
 |                                                                                        |
@@ -122,7 +122,7 @@ print(status)
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.manual_override`      | "manual_override" == "true"                                                  |                                                             |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.micro_grid_action`    | micro_grid_action                                                            | {py:class}`~pyenphase.models.dry_contacts.DryContactAction` |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.mode`                 | mode                                                                         | {py:class}`~pyenphase.models.dry_contacts.DryContactMode`   |       |
-| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.override`             | "override" == "true"                                                         |                                                             |       |     |
+| {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.override`             | "override" == "true"                                                         |                                                             |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.priority`             | priority                                                                     |                                                             |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.pv_serial_nb`         | pv_serial_nb                                                                 |                                                             |       |
 | {py:attr}`~pyenphase.models.dry_contacts.EnvoyDryContactSettings.soc_high`             | soc_high                                                                     |                                                             |       |
