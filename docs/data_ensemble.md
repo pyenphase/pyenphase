@@ -378,8 +378,8 @@ if schedule := envoy.data.generator_schedule:
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_start`         | exercise_config.start                                        | minutes since midnight |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_duration`      | exercise_config.duration                                     |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.exercise_day`           | exercise_config.day                                          |                        |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_start_soc`      | default.start_soc                                            |                        |       |
-| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_stop_soc`       | default.stop_soc                                             |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_start_soc`      | default_soc.start_soc                                        |                        |       |
+| {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.default_stop_soc`       | default_soc.stop_soc                                         |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.last_updated_by`        | last_updated_by                                              |                        |       |
 | {py:attr}`~pyenphase.models.generator.EnvoyGeneratorSchedule.schedule`               | schedule                                                     |                        |       |
 
