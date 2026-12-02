@@ -4,9 +4,13 @@
 
 This section describes the Envoy data used by the library.
 
-Enphase's installer resource website documents the IQ Gateway local API. As it’s a dynamic resource, use the filters for “Communication Device” and select the Envoy or IQ Gateway types. This [example link](https://enphase.com/installers/resources/documentation/communication) preselects communication documents. Use the product filters for Envoy and the “Design and Tech Briefs” topic filter.
+Enphase's installer resource website documents the IQ Gateway local API. As it’s a dynamic resource, use the filters for “Communication Device” and select the Envoy or IQ Gateway types. This [example link](https://enphase.com/installers/resources/documentation/communication) preselects communication documents, but results may have changed already by now. Use the product filters for Envoy and the “Design and Tech Briefs” topic filter.
 
 A wealth of information on the Enphase local Envoy api is available from [Matthew1471's github repository](https://github.com/Matthew1471/Enphase-API), which is an excellent resource.
+
+```{note}
+The JSON data in this document are intended to explain which data is used and how it is sourced. Each individual JSON example is not related to the others. They may be sourced from same or different devices, different firmware versions, at different moments in time or combined from different sources.
+```
 
 The endpoints used by the library are:
 
@@ -98,7 +102,7 @@ This endpoint provides details on configured devices used by the Envoy. It is no
 
 ### description
 
-This is the endpoint with the inventory of Ensemble devices.
+This is the endpoint with the inventory of Ensemble devices. Used by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` to identify configured `ENPOWER`, `ENCHARGE`, `COLLAR` and `C6 COMBINER CONTROLLER` devices.
 
 (endpoint_ensemble_inventory_json)=
 
@@ -128,6 +132,63 @@ This is the endpoint with actual power data of Ensemble batteries.
 
 ```
 
+(endpoint_ensemble_secctrl)=
+
+## /ivp/ensemble/secctrl
+
+(endpoint_ensemble_secctrl_description)=
+
+### description
+
+This is the endpoint with Ensemble grid settings and includes some aggregate data of Ensemble devices. The aggregate data is reported in {py:class}`~pyenphase.models.encharge.EnvoyEnchargeAggregate`. (The same data is also reported as a `"secctrl"` entry in [/ivp/ensemble/status](#ivpensemblestatus)).
+
+(endpoint_ensemble_secctrl_json)=
+
+### JSON
+
+```{literalinclude} ./json_data/ivp_ensemble_secctrl.json
+:language: json
+
+```
+
+(endpoint_ensemble_dry_contacts)=
+
+## /ivp/ensemble/dry_contacts
+
+(endpoint_ensemble_dry_contacts_description)=
+
+### description
+
+This is the endpoint with the Enpower dry-contacts (relay) status. Used by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` to provide dry-contact device data.
+
+(endpoint_ensemble_dry_contacts_json)=
+
+### JSON
+
+```{literalinclude} ./json_data/ivp_ensemble_dry_contacts.json
+:language: json
+
+```
+
+(endpoint_ss_dry_contact_settings)=
+
+## /ivp/ss/dry_contact_settings
+
+(endpoint_ss_dry_contact_settings_description)=
+
+### description
+
+This is the endpoint with the Enpower dry-contacts (relay) settings. Used by the {py:class}`~pyenphase.updaters.ensemble.EnvoyEnembleUpdater` to provide dry-contact device settings.
+
+(endpoint_ss_dry_contact_settings_json)=
+
+### JSON
+
+```{literalinclude} ./json_data/ivp_ss_dry_contact_settings.json
+:language: json
+
+```
+
 (endpoint_ensemble_status)=
 
 ## /ivp/ensemble/status
@@ -136,13 +197,89 @@ This is the endpoint with actual power data of Ensemble batteries.
 
 ### description
 
-This is the endpoint with the installation status of Ensemble devices.
+This is the endpoint with the installation status of Ensemble devices. Not currently used for data reporting, but included in the {py:meth}`~pyenphase.Envoy.fixture_collection` data.
 
 (endpoint_ensemble_status_json)=
 
 ### JSON
 
 ```{literalinclude} ./json_data/ivp_ensemble_status.json
+:language: json
+
+```
+
+(endpoint_ensemble_generator)=
+
+## /ivp/ensemble/generator
+
+(endpoint_ensemble_generator_description)=
+
+### description
+
+This is one of the endpoints with the ensemble stand-by generator data. Used by the {py:class}`~pyenphase.updaters.generator.EnvoyGeneratorUpdater`.
+
+(endpoint_ensemble_generator_json)=
+
+### JSON
+
+```{literalinclude} ./json_data/ivp_ensemble_generator.json
+:language: json
+
+```
+
+(endpoint_ss_gen_config)=
+
+## /ivp/ss/gen_config
+
+(endpoint_ss_gen_config_description)=
+
+### description
+
+This is the endpoint with the stand-by generator configuration. Used by the {py:class}`~pyenphase.updaters.generator.EnvoyGeneratorUpdater`.
+
+(endpoint_ss_gen_config_json)=
+
+### JSON
+
+```{literalinclude} ./json_data/ivp_ss_gen_config.json
+:language: json
+
+```
+
+(endpoint_ss_gen_mode)=
+
+## /ivp/ss/gen_mode
+
+(endpoint_ss_gen_mode_description)=
+
+### description
+
+This is the endpoint with the stand-by generator mode. Used by the {py:class}`~pyenphase.updaters.generator.EnvoyGeneratorUpdater`.
+
+(endpoint_ss_gen_mode_json)=
+
+### JSON
+
+```{literalinclude} ./json_data/ivp_ss_gen_mode.json
+:language: json
+
+```
+
+(endpoint_ss_gen_schedule)=
+
+## /ivp/ss/gen_schedule
+
+(endpoint_ss_gen_schedule_description)=
+
+### description
+
+This is the endpoint with the stand-by generator exercise schedule. Used by the {py:class}`~pyenphase.updaters.generator.EnvoyGeneratorUpdater`.
+
+(endpoint_ss_gen_schedule_json)=
+
+### JSON
+
+```{literalinclude} ./json_data/ivp_ss_gen_schedule.json
 :language: json
 
 ```

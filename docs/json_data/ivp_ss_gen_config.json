@@ -1,0 +1,15 @@
+{
+  "max_cont_gen_amps": 64.0,
+  "min_gen_loading_perc": 5,
+  "max_gen_efficiency_perc": 100,
+  "name_plate_rating_wat": 22.0,
+  "start_method": "auto",
+  "warm_up_mins": 10,
+  "cool_down_mins": 15,
+  "gen_type": "Standby",
+  "model": "G0070432 (22kW)",
+  "manufacturer": "Generac",
+  "last_updated_by": "ITK",
+  "generator_id": "http://192.1",
+  "charge_from_generator": true
+}
