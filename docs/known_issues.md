@@ -1,6 +1,6 @@
 # Known Issues
 
-For library issues see [pyenphase github](https://github.com/pyenphase/pyenphase/issues).
+For library issues see [pyenphase GitHub](https://github.com/pyenphase/pyenphase/issues).
 
 Various issues with the Envoy data have been reported; these vary by firmware version running in the Envoy. Newer Envoy firmware may resolve these or introduce new issues. Where possible the library will provide work-arounds for these, but there are cases this is not possible.
 
@@ -79,3 +79,7 @@ As of 8.2.4264, the Envoy metered without configured CT, reports stalled lifetim
 ## Lifetime production value reset to zero before 8.0.0
 
 The envoy, before firmware 8.0.0, reportedly set the Lifetime energy production value to zero when reaching 1.2 MWh. The current hypothesis is that this occurred because of an internal value overflow.
+
+## Today and Last 7 day value issues before 8.0.0
+
+Older firmware versions before version 8.0 reportedly did not reset todays and last 7 day energy at midnight but at a later time. Also zero data, changes to a lower value, unexpected spikes, and resets to a non-zero value that seems to gradually increase over time have been reported. There is no clear one-to-one relation to firmware versions for these issues.
