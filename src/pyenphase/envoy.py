@@ -1741,7 +1741,7 @@ class Envoy:
         ``True``, writes to ``storage_settings.mode`` are accepted by the
         gateway and return HTTP 200, but are silently ignored by the battery
         controller. See :ref:`battery-mode-overwritten` for details on cloud reconciliation
-        behaviour when the gateway has internet access.
+        behaviour.
 
         :param mode: storage mode to set
         :param disable_optimized_schedules: set ``opt_schedules`` to ``False``

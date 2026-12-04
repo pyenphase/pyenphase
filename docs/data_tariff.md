@@ -3,7 +3,7 @@
 The tariff data provides information on schedules configured in the Envoy to control battery charge and discharge.
 
 ```{Note}
-In recent firmware versions, below described methods no longer work.The Enlighten cloud service overwrites a locally-set mode within one to two minutes by pushing its own tariff configuration to the gateway. See [Known Issues](./known_issues.md#enlighten-cloud-overwriting-locally-set-battery-mode) for details.
+In firmware versions since 8.2.4225, below described methods no longer work. The Enlighten cloud service overwrites a locally-set mode within one to two minutes by pushing its own tariff configuration to the gateway. See [Known Issues](./known_issues.md#enlighten-cloud-overwriting-locally-set-battery-mode-as-of-824225) for details.
 ```
 
 The Envoy class provides the methods {py:meth}`~pyenphase.Envoy.enable_charge_from_grid`, {py:meth}`~pyenphase.Envoy.disable_charge_from_grid`, {py:meth}`~pyenphase.Envoy.set_reserve_soc` and {py:meth}`~pyenphase.Envoy.set_storage_mode`.
@@ -56,7 +56,7 @@ On firmware where optimized schedules are supported, passing `disable_optimized_
 | endpoint                                                                         | [`/admin/lib/tariff`](endpoint_json.md#adminlibtariff) |                                                       |                                          |
 | json path                                                                        | $.tariff.storage_settings                              |                                                       |                                          |
 |                                                                                  |
-| {py:class}`class data <~pyenphase.models.tariff.EnvoyStorageSettings>`           | json node                                              | uom                                                   | Notes                                    |
+| {py:class}`class data <pyenphase.models.tariff.EnvoyStorageSettings>`            | json node                                              | uom                                                   | Notes                                    |
 | {py:attr}`~pyenphase.models.tariff.EnvoyStorageSettings.charge_from_grid`        | charge_from_grid                                       |                                                       |                                          |
 | {py:attr}`~pyenphase.models.tariff.EnvoyStorageSettings.date`                    | date                                                   |                                                       | Some firmware versions don't return date |
 | {py:attr}`~pyenphase.models.tariff.EnvoyStorageSettings.mode`                    | mode                                                   | {py:class}`~pyenphase.models.tariff.EnvoyStorageMode` |                                          |

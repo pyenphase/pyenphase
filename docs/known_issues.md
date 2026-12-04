@@ -18,9 +18,11 @@ If this 11 PM outage still results in errors, consider using the {py:meth}`pyenp
 
 If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
 
-## 1.2 Mwh stepdown in lifetime production as of 8.2.4264
+## 1.2 MWh stepdown in lifetime production as of 8.2.4264
 
 The envoy, as of firmware 8.2.4264, reportedly decreases the Lifetime energy production value by 1.2 MWh at irregular times. The current hypothesis is that the step change occurs when one of the inverters exceeds an internal lifetime joules counter of 32 bit, which is 1.19 MWh, and resets to zero. This leads to a decrease of 1.2 MWh in the aggregated value for all inverters.
+
+This has been reported for Envoy non-metered and Envoy metered without installed CT. It is expected to occur on Envoy metered as well.
 
 ## Today and Last 7 day production equal to Lifetime as of 8.3.5528
 
@@ -28,11 +30,13 @@ The envoy, as of 8.3.5528, reports in the /production report todays and Last 7 d
 
 (battery-mode-overwritten)=
 
-## Enlighten cloud overwriting locally-set battery mode
+## Enlighten cloud overwriting locally-set battery mode as of 8.2.4225
 
 The Envoy maintains a persistent outbound connection to the Enlighten cloud service, which periodically uses this connection to push tariff configuration to the gateway. When a local API write via {py:meth}`pyenphase.Envoy.set_storage_mode` sets a mode that differs from the cloud-held configuration, the cloud will typically overwrite it within one to two minutes. The overwrite is identifiable in the tariff response: the `date` field is updated to a timestamp that was not written by the local PUT request, `opt_schedules` is restored to `true`, and the mode reverts to `self-consumption`. Enphase have confirmed this behaviour is intentional.
 
 A similar effect occurs when using {py:meth}`~pyenphase.Envoy.enable_charge_from_grid`, {py:meth}`~pyenphase.Envoy.disable_charge_from_grid` or {py:meth}`~pyenphase.Envoy.set_reserve_soc`. The net effect is that these methods are no longer functional.
+
+Until a resolution is found, you must use the Enphase App to control these features.
 
 ## Inverter device data
 
