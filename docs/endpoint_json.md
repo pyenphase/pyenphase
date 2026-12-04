@@ -4,7 +4,7 @@
 
 This section describes the Envoy data used by the library.
 
-Enphase's installer resource website documents the IQ Gateway local API. As it’s a dynamic resource, use the filters for “Communication Device” and select the Envoy or IQ Gateway types. This [example link](https://enphase.com/installers/resources/documentation/communication) preselects communication documents, but results may have changed already by now. Use the product filters for Envoy and the “Design and Tech Briefs” topic filter.
+Enphase's website documents the Envoy local API document [TEB-00060-2.0-EN](https://enphase.com/download/iq-gateway-local-apis-or-ui-access-using-token). Their installer web site also provides access to documentation. As it’s a dynamic resource, use the filters for “Communication Device” and select the Envoy or IQ Gateway types. This [example link](https://enphase.com/installers/resources/documentation/communication) preselects communication documents, but results may have changed already by now. Use the product filters for Envoy or IQ Gateway and the “Design and Tech Briefs” topic filter.
 
 A wealth of information on the Enphase local Envoy api is available from [Matthew1471's github repository](https://github.com/Matthew1471/Enphase-API), which is an excellent resource.
 
@@ -46,13 +46,31 @@ This endpoint is accessible without token authorization and provides information
 :language: json
 ```
 
+(endpoint_admin_lib_tariff)=
+
+## /admin/lib/tariff
+
+(endpoint_admin_lib_tariff_description)=
+
+### description
+
+This endpoint provides tariff schedules configured in the Envoy.
+
+(endpoint_admin_lib_tariff_json)=
+
+### json
+
+```{literalinclude} ./json_data/admin_lib_tariff.json
+:language: json
+```
+
 ## /api/v1/production
 
 ### description
 
 This endpoint is used for production data of a non‑metered Envoy or a metered Envoy without CTs installed. It only contains aggregated phase data. Data is measured/calculated by the Envoy.
 
-Also see [Known Issues](known_issues.md#production--consumption-data).
+Also see [Known Issues](known_issues.md#known-issues).
 
 ### JSON
 
@@ -343,7 +361,7 @@ This is the default endpoint for production and consumption data. It contains da
   - the `consumption` item where `type == "eim"` and `measurementType == "net-consumption"` has `activeCount == 0`;
   - the `consumption` item where `type == "eim"` and `measurementType == "total-consumption"` has `activeCount == 0`.
 
-Also see [Known Issues](known_issues.md#production--consumption-data).
+Also see [Known Issues](known_issues.md#known-issues).
 
 ### JSON
 
@@ -370,7 +388,7 @@ This is an endpoint for production and consumption data used when older firmware
 
 ### Known issues
 
-Also see [Known Issues](known_issues.md#production--consumption-data).
+Also see [Known Issues](known_issues.md#known-issues).
 
 ### JSON
 

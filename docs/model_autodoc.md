@@ -378,6 +378,16 @@
   :member-order: groupwise
 ```
 
+## Tariff
+
+```{eval-rst}
+.. automodule:: pyenphase.models.tariff
+  :members:
+  :undoc-members:
+  :show-inheritance:
+  :member-order: groupwise
+```
+
 (anonymization_models)=
 
 ## Anonymization
