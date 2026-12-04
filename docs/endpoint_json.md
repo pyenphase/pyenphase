@@ -70,7 +70,7 @@ This endpoint provides tariff schedules configured in the Envoy.
 
 This endpoint is used for production data of a non‑metered Envoy or a metered Envoy without CTs installed. It only contains aggregated phase data. Data is measured/calculated by the Envoy.
 
-Also see [Known Issues](known_issues.md#production--consumption-data).
+Also see [Known Issues](known_issues.md#known-issues).
 
 ### JSON
 
@@ -361,7 +361,7 @@ This is the default endpoint for production and consumption data. It contains da
   - the `consumption` item where `type == "eim"` and `measurementType == "net-consumption"` has `activeCount == 0`;
   - the `consumption` item where `type == "eim"` and `measurementType == "total-consumption"` has `activeCount == 0`.
 
-Also see [Known Issues](known_issues.md#production--consumption-data).
+Also see [Known Issues](known_issues.md#known-issues).
 
 ### JSON
 
@@ -388,7 +388,7 @@ This is an endpoint for production and consumption data used when older firmware
 
 ### Known issues
 
-Also see [Known Issues](known_issues.md#production--consumption-data).
+Also see [Known Issues](known_issues.md#known-issues).
 
 ### JSON
 
