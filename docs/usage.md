@@ -1,6 +1,6 @@
 # Usage
 
-The pyenphase package provides the [Envoy class](#pyenphase.Envoy) to collect data from [Enphase IQ Gateway](https://enphase.com/en-us/products-and-services/envoy-and-combiner). To use this package, import classes and modules from it:
+The pyenphase package provides the [Envoy class](#pyenphase.Envoy) to collect data from an [Envoy / Enphase IQ Gateway](https://enphase.com/store/communication). To use this package, import classes and modules from it:
 
 ```python
 from pyenphase import Envoy, EnvoyData
