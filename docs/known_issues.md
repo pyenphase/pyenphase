@@ -1,6 +1,12 @@
 # Known Issues
 
+For library issues see [pyenphase github](https://github.com/pyenphase/pyenphase/issues).
+
 Various issues with the Envoy data have been reported; these vary by firmware version running in the Envoy. Newer Envoy firmware may resolve these or introduce new issues. Where possible the library will provide work-arounds for these, but there are cases this is not possible.
+
+Available firmware versions differ per region or country. Although sequentially numbered, not all firmware versions are available in each country or region.
+
+Firmware release notes are available from the [Enphase installers resources webpage](https://enphase.com/installers/resources/documentation/communication?&f%5B0%5D=document%3A217). On the page select your country, device and type of document.
 
 ## Daily Outage at 11 PM
 
@@ -16,11 +22,11 @@ If a probe is performed during the outage, it may not find all endpoints and fal
 
 The envoy, as of firmware 8.2.4264, reportedly decreases the Lifetime energy production value by 1.2 MWh at irregular times. The current hypothesis is that the step change occurs when one of the inverters exceeds an internal lifetime joules counter of 32 bit, which is 1.19 MWh, and resets to zero. This leads to a decrease of 1.2 MWh in the aggregated value for all inverters.
 
-(battery-mode-overwritten)=
-
 ## Today and Last 7 day production equal to Lifetime as of 8.3.5528
 
-The envoy, as of 8.3.5528, reports in the /production report todays and Last 7 days energy values with the same values as the lifetime value for both production and consumption. This impacts the reported value For Envoy metered, Envoy not metered o r metered without CT are not impacted as these report data from different endpoint data.
+The envoy, as of 8.3.5528, reports in the /production report todays and Last 7 days energy values with the same values as the lifetime value for both production and consumption. This impacts the reported value for Envoy metered. Envoy not metered or metered without CT are not impacted as these report data from different endpoint data.
+
+(battery-mode-overwritten)=
 
 ## Enlighten cloud overwriting locally-set battery mode
 
@@ -62,9 +68,9 @@ In 8.3.5433 firmware, the production report has (total-)consumption data equal t
 
 For anyone already running 8.3.5433, the consumption total has previously dropped to the net value. Upgrading to this pyenphase version makes it jump back up in a single reading. For example Home Assistant's total_increasing energy statistics interpret a jump as real consumption, so users can see a large one-off spike in their energy dashboard on the update that lands this fix. Nothing in the library can avoid this, this is not another bug, but rather the repair of the issue that came with firmware 8.3.5433.
 
-## Zero production data for metered without installed CT in 8.3.5422
+## Standard Envoy (not-metered) zero data in 8.3.5422
 
-As of 8.3.5422, the Envoy metered without configured CT, reports all zeros in its /api/v1/production endpoint. The library detects the situation and switches to using the inverters data section of the /production endpoint. The inverters section is lacking Today and Last 7 days values, these will be set to zero.
+As of 8.3.5422, fixed in 8.3.6022, the Standard Envoy, not-metered type, reports all zeros in its /api/v1/production endpoint. The library detects the situation and switches to using the inverters data section of the /production endpoint. The inverters section is lacking Today and Last 7 days values, these will be set to zero.
 
 ## Envoy stalled lifetime production data for metered without installed CT in 8.2.4264
 
