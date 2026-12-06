@@ -96,7 +96,7 @@ class EnvoyACBPower:
     @classmethod
     def from_production(
         cls, data: dict[str, Any], acb_segment: int = 0
-    ) -> EnvoyACBPower:
+    ) -> EnvoyACBPower | None:
         """
         Fill ACB battery power data from Envoy data format.
 
@@ -119,10 +119,20 @@ class EnvoyACBPower:
             acb_segment (int): segment to process from storage list, default is 0
 
         Returns:
-            EnvoyACBPower: ACB battery current power out/in and energy content and status
+            EnvoyACBPower | None: ACB battery current power out/in and energy
+            content and status, or None if the ACB entry is incomplete, as seen
+            when the ACBs lose power.
 
         """
-        storage_data = data["storage"][acb_segment]
+        storage = data.get("storage") or []
+        if len(storage) <= acb_segment:
+            return None
+        storage_data = storage[acb_segment]
+        if any(
+            key not in storage_data
+            for key in ("wNow", "whNow", "percentFull", "state", "activeCount")
+        ):
+            return None
         return cls(
             power=storage_data["wNow"],
             charge_wh=storage_data["whNow"],
