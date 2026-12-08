@@ -1,6 +1,7 @@
 """Test tenacity retry functioning."""
 
 import logging
+from copy import deepcopy
 from typing import Any
 
 import aiohttp
@@ -11,7 +12,10 @@ from tenacity import wait_none
 from pyenphase import Envoy
 from pyenphase.const import (
     DEFAULT_MAX_REQUEST_ATTEMPTS,
+    DEFAULT_MAX_REQUEST_DELAY,
     MAX_PROBE_REQUEST_ATTEMPTS,
+    RETRY_ELEMENTS,
+    URL_PRODUCTION_JSON,
 )
 from pyenphase.exceptions import (
     EnvoyAuthenticationRequired,
@@ -733,3 +737,81 @@ async def test_session_closed_at_update(
     stats = envoy.last_request_statistics
     assert "attempt_number" in stats
     assert stats["attempt_number"] == 1
+
+
+@pytest.mark.asyncio
+async def test_retry_policy_with_continue_update(
+    mock_aioresponse: aioresponses,
+    test_client_session: aiohttp.ClientSession,
+) -> None:
+    """Test envoy retry policy with continue_update enabled."""
+    version = "7.6.175_with_cts"
+    start_7_firmware_mock(mock_aioresponse)
+    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    envoy = Envoy("127.0.0.1", client=test_client_session)
+    await envoy.setup()
+    await envoy.authenticate("username", "password")
+    data = None
+    data = await envoy.update()
+
+    # default has continue_update disabled
+    # ctmeters before production and consumption
+    # and inverter after them should have data
+    assert data.ctmeters != {}
+    assert data.system_production is not None
+    assert data.system_consumption is not None
+    assert data.inverters is not None
+
+    previous_data = deepcopy(data)
+
+    # default setting of continue_update retry mode
+    # will fail whole collection on timeout
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"https://127.0.0.1{URL_PRODUCTION_JSON}",
+        exception=TimeoutError("Test production timeoutexception"),
+        repeat=True,
+    )
+    with pytest.raises(
+        EnvoyCommunicationError,
+        match="Timeout Test production timeoutexception",
+    ):
+        await envoy.update()
+
+    stats = envoy.last_request_statistics
+    assert "attempt_number" in stats
+    assert stats["attempt_number"] == 6
+    # full timeout will not return data and leave data unaltered
+    assert envoy.data == previous_data
+
+    # set policy to let update continue with next
+    # updater if time is not exceeded on timeout
+    # results in skipping /production data
+    result = envoy.set_retry_policy(continue_update=True, timeout=15.0)
+    assert result[RETRY_ELEMENTS.TIMEOUT] == 15.0
+    assert result[RETRY_ELEMENTS.CONTINUE_UPDATE]
+    assert result[RETRY_ELEMENTS.MAX_ATTEMPTS] == DEFAULT_MAX_REQUEST_ATTEMPTS
+    assert result[RETRY_ELEMENTS.MAX_DELAY] == DEFAULT_MAX_REQUEST_DELAY
+
+    data = await envoy.update()
+
+    # ctmeters before production and consumption
+    # and inverter after them should have data
+    # production and consumption should have not data
+    assert data.ctmeters != {}
+    assert data.system_production is None
+    assert data.system_consumption is None
+    assert data.inverters is not None
+
+    # set policy to let update continue on next
+    # but let used time expire so result is a full timeout
+    envoy.set_retry_policy(max_delay=0, continue_update=True)
+    data3 = None
+    with pytest.raises(
+        EnvoyCommunicationError,
+        match="Timeout Test production timeoutexception",
+    ):
+        data3 = await envoy.update()
+    # full timeout will not return data
+    assert data3 is None
