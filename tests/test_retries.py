@@ -794,6 +794,14 @@ async def test_retry_policy_with_continue_update(
     assert result[RETRY_ELEMENTS.MAX_ATTEMPTS] == DEFAULT_MAX_REQUEST_ATTEMPTS
     assert result[RETRY_ELEMENTS.MAX_DELAY] == DEFAULT_MAX_REQUEST_DELAY
 
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"https://127.0.0.1{URL_PRODUCTION_JSON}",
+        exception=aiohttp.SocketTimeoutError("Test production timeoutexception"),
+        repeat=True,
+    )
+
     data = await envoy.update()
 
     # ctmeters before production and consumption
