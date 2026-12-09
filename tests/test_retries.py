@@ -810,16 +810,17 @@ async def test_retry_policy_with_continue_update(
     assert data.ctmeters != {}
     assert data.system_production is None
     assert data.system_consumption is None
-    assert data.inverters is not None
+    assert data.inverters
+    assert envoy.data != previous_data
+    previous_data = deepcopy(data)
 
     # set policy to let update continue on next
     # but let used time expire so result is a full timeout
     envoy.set_retry_policy(max_delay=0, continue_update=True)
-    data3 = None
     with pytest.raises(
         EnvoyCommunicationError,
         match="Timeout Test production timeoutexception",
     ):
-        data3 = await envoy.update()
-    # full timeout will not return data
-    assert data3 is None
+        await envoy.update()
+    # full timeout will not return data and leave data unaltered
+    assert envoy.data == previous_data
