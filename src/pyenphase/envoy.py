@@ -488,8 +488,12 @@ class Envoy:
         continue with next updater on a timeout if max_delay is not yet exceeded.
         To enable such a continuation make sure to set max_attempts to a value
         that will not cause a single retry to exceed the max_delay time. For
-        example, 1 or 2 retry attempts with a 45 second timeout will leave time
-        for a next updater if max_delay is >90.
+        example, 1 or 2 retry attempts with a 45 second timeout and a random
+        first retry wait time up to 2 seconds will leave time for a next updater
+        if max_delay is > 92. Wait time between retries is a random value
+        between 0 and an upper limit, starting with the wait_multiplier value and
+        increasing with each try using `multiplier * (2 ^ (attempt_number - 1))`.
+        Account for this when using multiple retries.
 
         :param max_delay: maximum time elapsed allowed in seconds since first try.
             Optional, if not specified, setting is not changed. Default setting
@@ -497,10 +501,11 @@ class Envoy:
         :param max_attempts: maximum retry attempts. Optional, if not specified,
             setting is not changed. Default setting for each instantiated Envoy
             is :any:`DEFAULT_MAX_REQUEST_ATTEMPTS`.
-        :param wait_multiplier: multiplier to increase wait time between
-            retry attempts. Optional, if not specified, setting is not changed.
-            Default setting for each instantiated Envoy
-            is 2. Set to zero to disable waits between retries
+        :param wait_multiplier: value to increase upper limit of the random wait
+            time between retry attempts. First upper limit is the multiplier value
+            which then grows using multiplier * (2 ^ (attempt_number - 1)).
+            Optional, if not specified, setting is not changed. Default setting for
+            each instantiated Envoy is 2. Set to zero to disable waits between retries.
         :param continue_update: flag to allow :py:meth:`pyenphase.Envoy.update`
             continue with next endpoint on timeout if max_delay time is not
             yet exceeded. Optional,  if not specified, setting is not changed.
@@ -1003,14 +1008,12 @@ class Envoy:
                     # use to handle the 11pm outage of /production
                     timed_out_at = time.monotonic()
                     timed_out_count += 1
-                    time_left = round(
-                        self._request_max_delay - (timed_out_at - update_start), 0
-                    )
+                    time_left = self._request_max_delay - (timed_out_at - update_start)
                     _LOGGER.debug(
                         "Update timeout %s, for %s, time left: %s of %s",
                         timed_out_count,
                         type(updater).__name__,
-                        time_left,
+                        round(time_left, 1),
                         self._request_max_delay,
                     )
                     if time_left > 0:
