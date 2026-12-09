@@ -1953,7 +1953,7 @@ description = "Backported and Experimental Type Hints for Python 3.9+"
 optional = false
 python-versions = ">=3.9"
 groups = ["main", "dev"]
-markers = "python_version < \"3.13\""
+markers = "python_version == \"3.12\""
 files = [
     {file = "typing_extensions-4.16.0-py3-none-any.whl", hash = "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"},
     {file = "typing_extensions-4.16.0.tar.gz", hash = "sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5"},
@@ -2232,5 +2232,5 @@ ifaddr = ">=0.1.7"
 
 [metadata]
 lock-version = "2.1"
-python-versions = "^3.11"
-content-hash = "c944029465ccdb4c12bb35eb323f98ed916baaf86ead61e568086b55b2e244ad"
+python-versions = "^3.12"
+content-hash = "29dfe6a41fe5ece3dc77be2c4c311726faa9ba9abe62a4ae204c63c82c5f4a0b"
