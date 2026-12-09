@@ -865,11 +865,12 @@ class Envoy:
         self,
         request_func: Callable[[str], Awaitable[aiohttp.ClientResponse]],
         endpoint: str,
+        **kwargs: Any,
     ) -> aiohttp.ClientResponse:
         """Make a cached request."""
         if cached_response := self._endpoint_cache.get(endpoint):
             return cached_response
-        response = await request_func(endpoint)
+        response = await request_func(endpoint, **kwargs)
         if response.status == 200:
             self._endpoint_cache[endpoint] = response
         return response

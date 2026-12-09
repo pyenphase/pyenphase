@@ -102,10 +102,10 @@ To collect the data the EnvoyUpdater class provides the methods `_probe_request(
 The `update` method is called at each update cycle to provide the actual data. It is passed the EnvoyData class to store the data to. The data collection methods provided by the EnvoyUpdater class are `_json_request(endpoint)` and `_request(endpoint)`. Typically the method uses a data model to extract the data from the response.
 
 ```python
-async def update(self, envoy_data: EnvoyData) -> None:
+async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
     """Update the Envoy for this updater."""
     # Get the HTML data from the Envoy
-    response = await self._request(URL_PRODUCTION)
+    response = await self._request(URL_PRODUCTION, **kwargs)
     production_data = response.text
 
     # Store the data as is in the raw json of the EnvoyData
@@ -206,9 +206,9 @@ class EnvoyHome(EnvoyUpdater):
         self._supported_features |= myflag
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """Update the Envoy for this /home.json."""
-        home_data = await self._json_request("/home.json")
+        home_data = await self._json_request("/home.json", **kwargs)
         # No EnvoyData attribute, only return raw as is
         envoy_data.raw["/home.json"] = home_data
 ```

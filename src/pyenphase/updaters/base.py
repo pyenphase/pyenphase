@@ -46,7 +46,7 @@ class EnvoyUpdater:
         self._supported_features = SupportedFeatures(0)
         self._common_properties = common_properties
 
-    async def _json_request(self, end_point: str) -> Any:
+    async def _json_request(self, end_point: str, **kwargs: Any) -> Any:
         """
         Make a request to the Envoy and return the JSON response.
 
@@ -55,7 +55,7 @@ class EnvoyUpdater:
         .. code-block:: python
 
             xyz_json: dict[str, Any] = await self._json_request(
-                "/xyz/endpoint"
+                "/xyz/endpoint", **kwargs
             )
 
         :param end_point: Envoy endpoint to request. See :any:`Envoy.request`
@@ -63,7 +63,7 @@ class EnvoyUpdater:
         :return: JSON content from response
         :seealso: :any:`Envoy.request`
         """
-        response = await self._request(end_point)
+        response = await self._request(end_point, **kwargs)
         if not (200 <= response.status < 300):
             raise EnvoyHTTPStatusError(response.status, str(response.url))
         return json_loads(end_point, await response.read())
@@ -133,7 +133,7 @@ class EnvoyUpdater:
         """
 
     @abstractmethod
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """
         Get data from the Envoy and store in EnvoyData.
 
@@ -145,13 +145,16 @@ class EnvoyUpdater:
         the envoy, map it to the internal data model and store the data.
         It should also store retrieved raw data in :any:`EnvoyData.raw`
 
+        **kwargs should be passed on to the called _json_request
+
         .. code-block:: python
 
-            async def update(self, envoy_data: EnvoyData) -> None:
+            async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
                 \"\"\"Get data from the Envoy and store in EnvoyData.\"\"\"
-                json_data = await self._json_request(self.end_point)
+                json_data = await self._json_request(self.end_point, **kwargs)
                 envoy_data.raw[self.end_point] = json_data
                 # store applicable data in envoy_data
 
         :param envoy_data: Envoy data model to store collected data in
+        :param **kwargs: arguments to pass to request
         """

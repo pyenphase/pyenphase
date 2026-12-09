@@ -53,12 +53,14 @@ class EnvoyInventoryUpdater(EnvoyUpdater):
 
         return None
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """Update per-device ACB inventory from inventory endpoint."""
         if not self._supported_features & SupportedFeatures.ACB:
             return
 
-        inventory_data: list[dict[str, Any]] = await self._json_request(URL_INVENTORY)
+        inventory_data: list[dict[str, Any]] = await self._json_request(
+            URL_INVENTORY, **kwargs
+        )
         envoy_data.raw[URL_INVENTORY] = inventory_data
 
         # Build per-ACB power lookup from devType=11 entries in the v1 inverters response.
@@ -69,7 +71,9 @@ class EnvoyInventoryUpdater(EnvoyUpdater):
         )
         if not raw_v1_inverters:
             try:
-                raw_v1_inverters = await self._json_request(URL_PRODUCTION_INVERTERS)
+                raw_v1_inverters = await self._json_request(
+                    URL_PRODUCTION_INVERTERS, **kwargs
+                )
                 envoy_data.raw[URL_PRODUCTION_INVERTERS] = raw_v1_inverters
             except ENDPOINT_PROBE_EXCEPTIONS as err:
                 _LOGGER.debug(

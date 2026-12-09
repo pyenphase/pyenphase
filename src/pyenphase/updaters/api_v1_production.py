@@ -65,9 +65,9 @@ class EnvoyApiV1ProductionUpdater(EnvoyUpdater):
         self._supported_features |= SupportedFeatures.PRODUCTION
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """Update the Envoy for this updater."""
-        production_data = await self._json_request(URL_PRODUCTION_V1)
+        production_data = await self._json_request(URL_PRODUCTION_V1, **kwargs)
         envoy_data.raw[URL_PRODUCTION_V1] = production_data
         envoy_data.system_production = EnvoySystemProduction.from_v1_api(
             production_data
