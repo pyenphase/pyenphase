@@ -499,6 +499,7 @@ class Envoy:
 
         If continue_update is set then :py:meth:`~pyenphase.Envoy.update` will
         continue with next updater on a timeout if max_delay is not yet exceeded.
+        Max_delay is now used as maximum elapsed time for the whole update method.
         This only applies to TimeoutErrors, not for ClientError or other errors.
 
         To enable such a continuation make sure to set max_attempts to a value
@@ -512,7 +513,7 @@ class Envoy:
         `multiplier * (2 ^ (attempt_number - 1))`. Account for this when using
         multiple retries.
 
-        Note: when using update() as a first discovery call after Probe or with
+        Note: when using update() as a first discovery call after the Probe call or with
         Probe called from update(), do not use it with `continue_update` enabled
         as there is no way to distinguish between unavailable endpoints and endpoints
         that temporarily timed-out. Both will have `None` or `{}` in their data records.
@@ -994,20 +995,31 @@ class Envoy:
         a maximum elapsed time of :py:attr:`~pyenphase.const.DEFAULT_MAX_REQUEST_DELAY`.
         Set custom retry values using :py:meth:`~pyenphase.Envoy.set_retry_policy`.
 
-        In default setup, any timeout in one of the updater requests, will raise
-        EnvoyCommunicationError.
+        In default setup, the timeout settings are used for each endpoint that is
+        collected. Any timeout in one of the updater requests, will raise
+        EnvoyCommunicationError, ending the update. The maximum elapsed time applies
+        to a single endpoint. This can result in a very slow overall response if
+        all endpoints use just under the maximum elapsed time, way longer then the
+        value of the maximum elapsed time itself.
+
+        In addition, a single endpoint that times out ends the overall collection.
+        That may be a valid strategy, but in cases where only a single endpoint times out
+        all other available data is not reported. An alternate approach can be to continue
+        the update to collect all possible data and returen what was collected.
 
         To enable continuation with a next updater if max_delay time is not yet
         exceeded when a timeout occurs, use :py:meth:`~pyenphase.Envoy.set_retry_policy`
         to set `continue_update=True` and tune max_attempts and max_delays so that a
-        single timeout does not consume max_delay time. Any parameter of
-        `max_attempts * TIMEOUT < max_delay` can be tuned. With `continue_update` enabled,
-        the update method will check if max_delay still has time left and if so,
-        continue with next updater. If no time is left, EnvoyCommunicationError is raised.
-        This only applies to TimeoutErrors, not for ClientError or other errors.
+        single timeout does not consume max_delay time. The max_delay value is now used
+        for the maximum elapsed time of the whole update. Each endpoint can be collected
+        if time to collect prior endpoints does not exceed the maximum elapsed time.
+        Data may contain `None` or `{}` for endpoints that timed-out and proper data for
+        those that did not. No TimeoutError is raised, unless all endpoints timed out
+        within the maximum elapsed time. Any parameter of `max_attempts * TIMEOUT < max_delay`
+        can be tuned to set desired effect.
 
-        Note: when using update() as a first discovery call after Probe or with Probe called from it,
-        do not use `continue_update` enabled as there is no way to distinguish
+        Note: when using update() as a first discovery after a Probe call or with the Probe
+        called from it, do not use `continue_update` enabled as there is no way to distinguish
         between unavailable endpoints and endpoints that temporarily timed-out. Both
         will have `None` or `{}` in their data records.
 
@@ -1034,26 +1046,32 @@ class Envoy:
                 await updater.update(data, time_allowed=time_allowed)
             except TimeoutError as err:
                 # catch timeout before clienterror
-                if self._request_continue_update:
-                    # only raise timeout if elapsed time exceeds max_delay
-                    # this allows some tuning to let multiple endpoints fail
-                    # use to handle the 11pm outage of /production
-                    timed_out_at = time.monotonic()
-                    timed_out_count += 1
-                    time_left = self._request_max_delay - (timed_out_at - update_start)
-                    _LOGGER.debug(
-                        "Update timeout %s, for %s, time left: %s of %s",
-                        timed_out_count,
-                        type(updater).__name__,
-                        round(time_left, 1),
-                        self._request_max_delay,
-                    )
-                    time_allowed = int(time_left)
-                    if time_left > 0:
-                        continue
-                raise EnvoyCommunicationError(f"Timeout {err!s}") from err
+                timed_out_count += 1
+                if not self._request_continue_update:
+                    raise EnvoyCommunicationError(f"Timeout {err!s}") from err
             except aiohttp.ClientError as err:
                 raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
+
+            if self._request_continue_update:
+                # if we're here no error or a timeout in continue_update mode
+                # check for total time spend on this
+                done_at = time.monotonic()
+                time_left = self._request_max_delay - (done_at - update_start)
+                _LOGGER.debug(
+                    "Updater %s completed, time left: %s of %s, timeouts %s",
+                    type(updater).__name__,
+                    round(time_left, 1),
+                    self._request_max_delay,
+                    timed_out_count,
+                )
+                time_allowed = int(time_left)
+                # exit updating if time runs out but keep data
+                if time_left < 0:
+                    break
+
+        # if all updaters timed out raise
+        if timed_out_count == len(self._updaters):
+            raise EnvoyCommunicationError(f"Timeout for all {timed_out_count} updaters")
 
         self._validate_update(data)
         self.data = data
