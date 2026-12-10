@@ -650,6 +650,31 @@ async def test_with_7_x_firmware(
         assert data.acb_power is not None
         assert acb_power[key] == getattr(data.acb_power, key)
 
+    # ACBs lose power after probe: storage entry as returned by an Envoy
+    # rebooted with ACBs switched off, update must still succeed
+    if acb_power:
+        prod_json = await load_json_fixture(version, "production.json")
+        prod_json["storage"][0] = {
+            "type": "acb",
+            "activeCount": acb_count,
+            "readingTime": 0,
+            "wNow": 0,
+            "whNow": 0,
+            "state": "idle",
+        }
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}/production.json?details=1",
+            status=200,
+            payload=prod_json,
+            repeat=True,
+        )
+        data = await envoy.update()
+        assert data.acb_power is None
+        assert data.system_production is not None
+        assert SupportedFeatures.ACB in envoy.supported_features
+
     # test for code coverage if no storage section is available
     # use fixtures with METERING in supported_features:
     production_data = data.raw["/production.json?details=1"]
