@@ -121,7 +121,7 @@ class EnvoyDeviceDataInvertersUpdater(EnvoyUpdater):
         )
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """
         Update the Envoy for this updater.
 
@@ -131,7 +131,9 @@ class EnvoyDeviceDataInvertersUpdater(EnvoyUpdater):
         (pcu) data and only return data for inverters with the minimum
         required fields of sn, watts now, watts max and lastReading endDate
         """
-        inverters_data: dict[str, Any] = await self._json_request(URL_DEVICE_DATA)
+        inverters_data: dict[str, Any] = await self._json_request(
+            URL_DEVICE_DATA, **kwargs
+        )
         envoy_data.raw[URL_DEVICE_DATA] = inverters_data
         inverters: dict[str, EnvoyInverter] = {}
         # filter active pcu from devices.

@@ -70,25 +70,25 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
 
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """Update the Envoy for this updater."""
         # Update Enpower and Encharge data if supported
         supported_features = self._supported_features
         ensemble_inventory_data: list[dict[str, Any]] = await self._json_request(
-            URL_ENSEMBLE_INVENTORY
+            URL_ENSEMBLE_INVENTORY, **kwargs
         )
         envoy_data.raw[URL_ENSEMBLE_INVENTORY] = ensemble_inventory_data
 
         ensemble_secctrl_data: dict[str, Any] = await self._json_request(
-            URL_ENSEMBLE_SECCTRL
+            URL_ENSEMBLE_SECCTRL, **kwargs
         )
         envoy_data.raw[URL_ENSEMBLE_SECCTRL] = await self._json_request(
-            URL_ENSEMBLE_SECCTRL
+            URL_ENSEMBLE_SECCTRL, **kwargs
         )
 
         if supported_features & SupportedFeatures.ENCHARGE:
             encharge_power_data: dict[str, Any] = await self._json_request(
-                URL_ENCHARGE_BATTERY
+                URL_ENCHARGE_BATTERY, **kwargs
             )
             envoy_data.raw[URL_ENCHARGE_BATTERY] = encharge_power_data
             power: dict[str, Any] = {
@@ -122,12 +122,12 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
 
             # Update dry contact data
             dry_contact_status_data: dict[str, Any] = await self._json_request(
-                URL_DRY_CONTACT_STATUS
+                URL_DRY_CONTACT_STATUS, **kwargs
             )
             envoy_data.raw[URL_DRY_CONTACT_STATUS] = dry_contact_status_data
 
             dry_contact_settings_data: dict[str, Any] = await self._json_request(
-                URL_DRY_CONTACT_SETTINGS
+                URL_DRY_CONTACT_SETTINGS, **kwargs
             )
             envoy_data.raw[URL_DRY_CONTACT_SETTINGS] = dry_contact_settings_data
 

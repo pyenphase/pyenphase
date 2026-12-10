@@ -2,6 +2,7 @@
 
 import logging
 import re
+from typing import Any
 
 import aiohttp
 import pytest
@@ -490,9 +491,9 @@ async def test_with_3_7_0_firmware(
             self._supported_features |= SupportedFeatures.PRODUCTION
             return self._supported_features
 
-        async def update(self, envoy_data: EnvoyData) -> None:
+        async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
             """Update the Envoy for this updater."""
-            response = await self._request(URL_PRODUCTION)
+            response = await self._request(URL_PRODUCTION, **kwargs)
             production_data = await response.text()
             envoy_data.raw[URL_PRODUCTION] = production_data
             envoy_data.system_production = (

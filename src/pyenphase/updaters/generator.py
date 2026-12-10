@@ -147,10 +147,12 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
 
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """Update the generator data if supported."""
         if self._generator_available:
-            generator_data: dict[str, Any] = await self._json_request(URL_GENERATOR)
+            generator_data: dict[str, Any] = await self._json_request(
+                URL_GENERATOR, **kwargs
+            )
             envoy_data.raw[URL_GENERATOR] = generator_data
             try:
                 envoy_data.generator = EnvoyGenerator.from_api(generator_data)
@@ -164,7 +166,9 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
                 else:
                     _LOGGER.debug("Generator returned error %s %s.", URL_GENERATOR, err)
 
-        generator_config_data: dict[str, Any] = await self._json_request(URL_GEN_CONFIG)
+        generator_config_data: dict[str, Any] = await self._json_request(
+            URL_GEN_CONFIG, **kwargs
+        )
         envoy_data.raw[URL_GEN_CONFIG] = generator_config_data
         try:
             envoy_data.generator_config = EnvoyGeneratorConfig.from_api(
@@ -184,7 +188,7 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
 
         if self._gen_schedule_available:
             generator_schedule_data: dict[str, Any] = await self._json_request(
-                URL_GEN_SCHEDULE
+                URL_GEN_SCHEDULE, **kwargs
             )
             envoy_data.raw[URL_GEN_SCHEDULE] = generator_schedule_data
             try:
@@ -208,7 +212,9 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
                     )
 
         if self._gen_mode_available:
-            generator_mode_data: dict[str, Any] = await self._json_request(URL_GEN_MODE)
+            generator_mode_data: dict[str, Any] = await self._json_request(
+                URL_GEN_MODE, **kwargs
+            )
             envoy_data.raw[URL_GEN_MODE] = generator_mode_data
             try:
                 envoy_data.generator_mode = EnvoyGeneratorMode.from_api(

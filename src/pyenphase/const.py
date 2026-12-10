@@ -296,3 +296,13 @@ class EnvoyOptions(enum.IntFlag):
     #: replacement of the v2_acb_mode parameter which will be removed in a
     #: future version. Currently either of the 2 enable methods can be used.
     V2_ACB_MODE = enum.auto()
+
+
+class RETRY_ELEMENTS(enum.StrEnum):
+    """Dict keys for retry policy result."""
+
+    MAX_ATTEMPTS = "max_attempts"  #: maximum attempts for a retry
+    MAX_DELAY = "max_delay"  #: maximum elapsed time for retrying
+    WAIT_MULTIPLIER = "wait_multiplier"  #: wait multiplier value
+    CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
+    TIMEOUT = "timeout"  #: timeout in effect

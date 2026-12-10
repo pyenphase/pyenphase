@@ -10,11 +10,17 @@ Firmware release notes are available from the [Enphase installers resources webp
 
 ## Daily Outage at 11 PM
 
-Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version.
+Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version. Some endpoints may reply, others timeout.
 
-Pyenphase uses retries when a request fails. Default retry setup is no more than 240 seconds elapsed, or 6 attempts. Each try uses the timeout specified in {py:class}`pyenphase.Envoy` or a 45 seconds default. With the default timeout of 45 seconds, this results in maximum 6 attempts, 5 retries. Or up to 6 attempts if the failure occurs quicker.
+Pyenphase uses retries when a request fails. Default retry setup is no more than {py:attr}`~pyenphase.const.DEFAULT_MAX_REQUEST_DELAY` (150) seconds elapsed at the start of a new retry, or no more than {py:attr}`~pyenphase.const.DEFAULT_MAX_REQUEST_ATTEMPTS` (6) attempts. Each try uses the timeout specified in {py:class}`pyenphase.Envoy` or the default {py:attr}`~pyenphase.const.LOCAL_TIMEOUT` (45) seconds value. With the default timeout and settings, this results in upto 3 retries upon timeout or up to 6 attempts if the failures take less time. This also accounts for the random wait time between retries of upto 5 seconds. The overall time before the request returns maybe take up to 195 seconds if the last retry starts right before the 150 second mark.
 
-If this 11 PM outage still results in errors, consider using the {py:meth}`pyenphase.Envoy.set_retry_policy` method to set a more relaxed retry scheme around that time.
+If this 11 PM outage still results in errors, consider using the {py:meth}`pyenphase.Envoy.set_retry_policy` method to tune a retry scheme that may handle the issue better. One option is to increase the number of attempts and allowed elapsed time. Such setting may solve the issue, but comes with the setback of a long delay before any result is returned. Also be aware that the retry settings apply to each endpoint request. If all requests are slow, overall data collection using {py:meth}`~pyenphase.Envoy.update` may take way longer then the set elapsed time.
+
+An alternative approach is based on the assumption that some endpoints actually reply during the outage period. Setting `continue_update` in {py:meth}`pyenphase.Envoy.set_retry_policy`, together with a lower number of retry attempts will let the {py:meth}`~pyenphase.Envoy.update` method continue getting other endpoints in case of timeouts. It will now use the maximum elapsed time for the whole update {py:meth}`~pyenphase.Envoy.update`. This may result in overall successful data retrieval, but will have `None` or `{}` data for the endpoints that timed-out. The application must be able to handle `None` and `{}` data. This only works for Timeout errors, not for other errors.
+
+```{note}
+When using update() as a first discovery call after the Probe call or with Probe called from update(), do not use it with `continue_update` enabled as there is no way to distinguish between unavailable endpoints and endpoints that temporarily timed-out. Both will have `None` or `{}` in their data records.
+```
 
 If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
 

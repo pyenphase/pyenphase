@@ -190,9 +190,9 @@ class EnvoyProductionUpdater(EnvoyUpdater):
             )
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """Update the Envoy for this endpoint."""
-        production_data = await self._json_request(self.end_point)
+        production_data = await self._json_request(self.end_point, **kwargs)
         envoy_data.raw[self.end_point] = production_data
 
         # get phase count from Envoy common features

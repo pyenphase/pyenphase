@@ -130,7 +130,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
 
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData) -> None:
+    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
         """
         Update the Envoy data from the meters endpoints.
 
@@ -149,9 +149,11 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         :param envoy_data: EnvoyData structure to store data to
         """
         # get the meter status and readings from the envoy
-        meters_status: list[CtMeterData] = await self._json_request(self.end_point)
+        meters_status: list[CtMeterData] = await self._json_request(
+            self.end_point, **kwargs
+        )
         meters_readings: list[dict[str, Any]] = await self._json_request(
-            self.data_end_point
+            self.data_end_point, **kwargs
         )
 
         envoy_data.raw[self.end_point] = meters_status
