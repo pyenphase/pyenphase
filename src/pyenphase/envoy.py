@@ -1081,6 +1081,7 @@ class Envoy:
 
         self._request_continue_result = 0
 
+        self._update_result = {}
         self._update_result.update({"success": False})
         self._update_result.update({"started": time.time()})
         self._update_result.update({"continue_update": self._request_continue_update})
