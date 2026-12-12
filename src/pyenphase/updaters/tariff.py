@@ -1,5 +1,4 @@
 import logging
-from typing import Any
 
 from ..const import URL_TARIFF, SupportedFeatures
 from ..exceptions import ENDPOINT_PROBE_EXCEPTIONS, EnvoyAuthenticationRequired
@@ -37,8 +36,8 @@ class EnvoyTariffUpdater(EnvoyUpdater):
             self._supported_features |= SupportedFeatures.TARIFF
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
-        raw = await self._json_request(URL_TARIFF, **kwargs)
+    async def update(self, envoy_data: EnvoyData) -> None:
+        raw = await self._json_request(URL_TARIFF)
         envoy_data.raw[URL_TARIFF] = raw
 
         envoy_data.tariff = EnvoyTariff.from_api(raw["tariff"])

@@ -40,10 +40,10 @@ class EnvoyApiV1ProductionInvertersUpdater(EnvoyUpdater):
         self._supported_features |= SupportedFeatures.INVERTERS
         return self._supported_features
 
-    async def update(self, envoy_data: EnvoyData, **kwargs: Any) -> None:
+    async def update(self, envoy_data: EnvoyData) -> None:
         """Update the Envoy for this updater."""
         inverters_data: list[dict[str, Any]] = await self._json_request(
-            URL_PRODUCTION_INVERTERS, **kwargs
+            URL_PRODUCTION_INVERTERS
         )
         envoy_data.raw[URL_PRODUCTION_INVERTERS] = inverters_data
         envoy_data.inverters = {
