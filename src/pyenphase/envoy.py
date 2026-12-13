@@ -1075,6 +1075,7 @@ class Envoy:
         timed_out_count: int = 0
         updater_count = len(self._updaters)
         updaters_done = 0
+        worker = f"{updaters_done} of {updater_count}"
         update_start = time.monotonic()
         dead_line = self._request_max_delay + update_start
 
@@ -1084,24 +1085,38 @@ class Envoy:
         self._update_result.update({"success": False})
         self._update_result.update({"started": time.time()})
         self._update_result.update({"continue_update": self._request_continue_update})
-
         for updater in self._updaters:
             try:
+                updater_name = type(updater).__name__
                 self._request_on_deadline = self._request_continue_update
                 self._request_deadline = dead_line
                 updaters_done += 1
+                worker = f"{updaters_done} of {updater_count}"
+                self._update_result.update(
+                    {updater_name: {"log": f"{worker}", "timed_out": False}}
+                )
                 await updater.update(data)
             except TimeoutError as err:
                 # catch timeout before clienterror
                 timed_out_count += 1
+                self._update_result[updater_name].update(
+                    {"timed_out": True, "error": f"Timeout {err!s}"}
+                )
                 if not self._request_continue_update:
-                    self._update_result.update({"error": f"Timeout  {err!s}"})
+                    self._update_result.update({"error": f"Timeout {err!s}"})
                     raise EnvoyCommunicationError(f"Timeout {err!s}") from err
+                worker = f"{updaters_done} of {updater_count}"
             except aiohttp.ClientError as err:
+                self._update_result[updater_name].update(
+                    {"error": f"aiohttp ClientError {err!s}"}
+                )
                 self._update_result.update({"error": f"aiohttp ClientError {err!s}"})
                 raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
             except Exception as err:
                 # only to register error in last result
+                self._update_result[type(updater).__name__].update(
+                    {"error": f"Exception {err!s}"}
+                )
                 self._update_result.update({"error": f"Exception {err!s}"})
                 raise
             finally:
@@ -1115,19 +1130,19 @@ class Envoy:
             )
             self._update_result.update({"coverage": self._request_continue_result})
 
-            result = f"{updaters_done} of {updater_count}, done after {round(done_at - update_start, 1)}, result: {self._request_continue_result}"
+            result = f"{worker}, done after {round(done_at - update_start, 1)}, result: {self._request_continue_result}"
             time_info = f", max_delay {self._request_max_delay}"
-            self._update_result.update({type(updater).__name__: f"{result}{time_info}"})
+            self._update_result[type(updater).__name__].update(
+                {"log": f"{result}{time_info}"}
+            )
 
             if self._request_continue_update:
                 # if we're here no error or a timeout in continue_update mode
                 # check if deadline passed on this
                 time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {timed_out_count}"
-                _LOGGER.debug(
-                    "Update by %s, %s", type(updater).__name__, f"{result}{time_info}"
-                )
-                self._update_result.update(
-                    {type(updater).__name__: f"{result}{time_info}"}
+                _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
+                self._update_result[updater_name].update(
+                    {"log": f"{result}{time_info}"}
                 )
                 # exit updating if time runs out but keep data
                 if time_left <= 0:
@@ -1135,11 +1150,14 @@ class Envoy:
 
         # if all updaters done timed, out raise
         self._update_result.update({"coverage": self._request_continue_result})
+        if self._request_continue_update and timed_out_count:
+            _LOGGER.info("Timeouts during update: %s", timed_out_count)
         if updater_count and timed_out_count == updaters_done:
             self._update_result.update(
                 {"error": f"Timeout for all {timed_out_count} updaters"}
             )
             raise EnvoyCommunicationError(f"Timeout for all {timed_out_count} updaters")
+
         # for non continue_update report success if all updaters did not have error
         # for continue_update report success if at least 1 updaters did not have error, coverage will signal amount
         success = (

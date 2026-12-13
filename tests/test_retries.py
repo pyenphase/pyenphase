@@ -995,7 +995,7 @@ async def test_retry_policy_with_continue_update(
     )
 
     with (
-        patch("time.monotonic", side_effect=[100, 105, 106, 107]),
+        patch("time.monotonic", side_effect=time_array(100, 5)),
         pytest.raises(
             EnvoyCommunicationError,
             match="Timeout for all",
