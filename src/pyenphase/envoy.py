@@ -1075,7 +1075,6 @@ class Envoy:
         timed_out_count: int = 0
         updater_count = len(self._updaters)
         updaters_done = 0
-        updater_status: dict[str, Any] = {}
         update_start = time.monotonic()
         dead_line = self._request_max_delay + update_start
 
@@ -1096,13 +1095,15 @@ class Envoy:
                 # catch timeout before clienterror
                 timed_out_count += 1
                 if not self._request_continue_update:
-                    self._update_result.update({"updaters": updater_status})
                     self._update_result.update({"error": f"Timeout  {err!s}"})
                     raise EnvoyCommunicationError(f"Timeout {err!s}") from err
             except aiohttp.ClientError as err:
-                self._update_result.update({"updaters": updater_status})
                 self._update_result.update({"error": f"aiohttp ClientError {err!s}"})
                 raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
+            except Exception as err:
+                # only to register error in last result
+                self._update_result.update({"error": f"Exception {err!s}"})
+                raise
             finally:
                 self._request_on_deadline = False
                 self._request_deadline = 0.0
@@ -1116,7 +1117,7 @@ class Envoy:
 
             result = f"{updaters_done} of {updater_count}, done after {round(done_at - update_start, 1)}, result: {self._request_continue_result}"
             time_info = f", max_delay {self._request_max_delay}"
-            updater_status.update({type(updater).__name__: f"{result}{time_info}"})
+            self._update_result.update({type(updater).__name__: f"{result}{time_info}"})
 
             if self._request_continue_update:
                 # if we're here no error or a timeout in continue_update mode
@@ -1125,14 +1126,15 @@ class Envoy:
                 _LOGGER.debug(
                     "Update by %s, %s", type(updater).__name__, f"{result}{time_info}"
                 )
-                updater_status.update({type(updater).__name__: f"{result}{time_info}"})
+                self._update_result.update(
+                    {type(updater).__name__: f"{result}{time_info}"}
+                )
                 # exit updating if time runs out but keep data
                 if time_left <= 0:
                     break
 
         # if all updaters done timed, out raise
         self._update_result.update({"coverage": self._request_continue_result})
-        self._update_result.update({"updaters": updater_status})
         if updater_count and timed_out_count == updaters_done:
             self._update_result.update(
                 {"error": f"Timeout for all {timed_out_count} updaters"}
@@ -1157,6 +1159,8 @@ class Envoy:
     def last_update_result(self) -> dict[str, Any]:
         """
         Return status of last :py:meth:`~pyenphase.Envoy.update` call.
+        If update() raised on a call, use the raised error as primary
+        result indicator.
         Returns a dict with status and proceedings of the update. Keys:
 
         - success : bool True if no issues
