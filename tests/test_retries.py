@@ -989,7 +989,7 @@ async def test_retry_policy_with_continue_update(
     envoy.set_retry_policy(
         max_delay=3,
         continue_update=True,
-        timeout=14.0,
+        timeout=14.1,
         max_attempts=1,
         wait_multiplier=0,
     )
@@ -1011,6 +1011,13 @@ async def test_retry_policy_with_continue_update(
         envoy.last_update_result["error"] == "Timeout for all tried updaters (1 of 4)"
     )
 
+    envoy.set_retry_policy(
+        max_delay=3,
+        continue_update=True,
+        timeout=14.2,
+        max_attempts=1,
+        wait_multiplier=0,
+    )
     # test last update result returns no success if no updaters
     with patch.object(envoy, "_updaters", []):
         data = await envoy.update()

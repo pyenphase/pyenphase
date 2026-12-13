@@ -551,6 +551,8 @@ class Envoy:
         as there is no way to distinguish between unavailable endpoints and endpoints
         that temporarily timed-out. Both will have `None` or `{}` in their data records.
 
+        Call without parameters to obtain current retry settings.
+
         :param max_delay: maximum time elapsed allowed in seconds since first try.
             Optional, if not specified, setting is not changed. Default setting
             for each instantiated Envoy is :py:attr:`~pyenphase.const.DEFAULT_MAX_REQUEST_DELAY`.
@@ -591,11 +593,11 @@ class Envoy:
             self._timeout,
         )
         return {
-            RETRY_ELEMENTS.MAX_ATTEMPTS: self._request_max_attempts,
-            RETRY_ELEMENTS.MAX_DELAY: self._request_max_delay,
-            RETRY_ELEMENTS.WAIT_MULTIPLIER: self._request_wait_multiplier,
-            RETRY_ELEMENTS.CONTINUE_UPDATE: self._request_continue_update,
-            RETRY_ELEMENTS.TIMEOUT: self._timeout,
+            RETRY_ELEMENTS.MAX_ATTEMPTS.value: self._request_max_attempts,
+            RETRY_ELEMENTS.MAX_DELAY.value: self._request_max_delay,
+            RETRY_ELEMENTS.WAIT_MULTIPLIER.value: self._request_wait_multiplier,
+            RETRY_ELEMENTS.CONTINUE_UPDATE.value: self._request_continue_update,
+            RETRY_ELEMENTS.TIMEOUT.value: self._timeout,
         }
 
     @property
@@ -1081,15 +1083,18 @@ class Envoy:
         updaters_done = 0
         worker = f"{updaters_done} of {updater_count}"
         update_start = time.monotonic()
+        previous_done_at = update_start
         dead_line = self._request_max_delay + update_start
 
         self._request_continue_result = 0
 
-        self._update_result = {}
-        self._update_result.update({"success": False})
-        self._update_result.update({"started": time.time()})
-        self._update_result.update({"continue_update": self._request_continue_update})
-        self._update_result.update({"updaters": {}})
+        update_result: dict[str, Any] = {}
+        update_result.update({"success": False})
+        update_result.update({"started": time.time()})
+        update_result.update({"continue_update": self._request_continue_update})
+        update_result.update({"updaters": {}})
+        update_result.update({"settings": self.set_retry_policy()})
+        self._update_result = update_result
         for updater in self._updaters:
             try:
                 updater_name = type(updater).__name__
@@ -1100,32 +1105,32 @@ class Envoy:
 
                 updaters_done += 1
                 worker = f"{updaters_done} of {updater_count}"
-                self._update_result["updaters"].update(
+                update_result["updaters"].update(
                     {updater_name: {"log": f"{worker}", "timed_out": False}}
                 )
                 await updater.update(data)
             except TimeoutError as err:
                 # catch timeout before clienterror
                 timed_out_count += 1
-                self._update_result["updaters"][updater_name].update(
+                update_result["updaters"][updater_name].update(
                     {"timed_out": True, "error": f"Timeout {err!s}"}
                 )
                 if not self._request_continue_update:
-                    self._update_result.update({"error": f"Timeout {err!s}"})
+                    update_result.update({"error": f"Timeout {err!s}"})
                     raise EnvoyCommunicationError(f"Timeout {err!s}") from err
                 worker = f"{updaters_done} of {updater_count}"
             except aiohttp.ClientError as err:
-                self._update_result["updaters"][updater_name].update(
+                update_result["updaters"][updater_name].update(
                     {"error": f"aiohttp ClientError {err!s}"}
                 )
-                self._update_result.update({"error": f"aiohttp ClientError {err!s}"})
+                update_result.update({"error": f"aiohttp ClientError {err!s}"})
                 raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
             except Exception as err:
                 # only to register error in last result
-                self._update_result["updaters"][updater_name].update(
+                update_result["updaters"][updater_name].update(
                     {"error": f"Exception {err!s}"}
                 )
-                self._update_result.update({"error": f"Exception {err!s}"})
+                update_result.update({"error": f"Exception {err!s}"})
                 raise
             finally:
                 request_on_deadline.reset(token_on_deadline)
@@ -1136,11 +1141,12 @@ class Envoy:
             self._request_continue_result = int(
                 round(100 * (updaters_done - timed_out_count) / updater_count, 0)
             )
-            self._update_result.update({"coverage": self._request_continue_result})
+            update_result.update({"coverage": self._request_continue_result})
 
-            result = f"{worker}, done after {round(done_at - update_start, 1)}, result: {self._request_continue_result}"
+            result = f"{worker}, done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, result: {self._request_continue_result}"
+            previous_done_at = done_at
             time_info = f", max_delay {self._request_max_delay}"
-            self._update_result["updaters"][updater_name].update(
+            update_result["updaters"][updater_name].update(
                 {"log": f"{result}{time_info}"}
             )
 
@@ -1149,7 +1155,7 @@ class Envoy:
                 # check if deadline passed on this
                 time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {timed_out_count}"
                 _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
-                self._update_result["updaters"][updater_name].update(
+                update_result["updaters"][updater_name].update(
                     {"log": f"{result}{time_info}"}
                 )
                 # exit updating if time runs out but keep data
@@ -1157,11 +1163,11 @@ class Envoy:
                     break
 
         # if all updaters done timed, out raise
-        self._update_result.update({"coverage": self._request_continue_result})
+        update_result.update({"coverage": self._request_continue_result})
         if self._request_continue_update and timed_out_count:
             _LOGGER.info("Timeouts during update: %s", timed_out_count)
         if updater_count and timed_out_count == updaters_done:
-            self._update_result.update(
+            update_result.update(
                 {
                     "error": f"Timeout for all tried updaters ({timed_out_count} of {updater_count})"
                 }
@@ -1178,10 +1184,10 @@ class Envoy:
             else (self._request_continue_result == 100)
         )
         if not updater_count:
-            self._update_result.update({"error": "No updaters registered"})
+            update_result.update({"error": "No updaters registered"})
 
         self._validate_update(data)
-        self._update_result.update({"success": success})
+        update_result.update({"success": success})
         self.data = data
         return data
 
@@ -1199,6 +1205,7 @@ class Envoy:
         - coverage : int, percentage of updaters that was successful
         - error : error description, only present if error occurred
         - updaters : dict with status description of each update keyed by updater name
+        - settings : dict with retry settings as reported by :py:meth:`~pyenphase.Envoy.set_retry_policy`
 
         Success indicates if all updaters had success when not in continue_update
         mode, or if at least 1 updater retrieved data and no other error occurred
@@ -1211,15 +1218,16 @@ class Envoy:
         data may be `None` or `{}`.
 
         Updaters is a dict with a descriptive result keyed by each updater called,
-        see below example. It is also logged in debug mode.
+        see below example. It is also logged in debug mode. Each entry is a dict:
 
-        'EnvoyMetersUpdater': '1 of 4, done after 1.0, time left: 149.0 of 150, timeouts 0, result: 25'
-
-        - 1 of 4:  number of processed updaters and total count of updaters
-        - done after 1.0: time the updater took to collect data
-        - time left: 149.0 of 150: time left of overall time budget
-        - timeouts 0: number of timeout that occurred
-        - result: 25: coverage (see above) after this updater completed
+        - log: a descriptive log line that may contain following parts:
+            - 2 of 4:  number of processed updaters and total count of updaters
+            - done after 0.5/1.0: time the update took and total time used
+            - time left: 149.0 of 150: time left of overall time budget
+            - timeouts 0: number of timeout that occurred
+            - result: 50: coverage (see above) after this updater completed
+        - timed_out: bool signalling if the updater timed out
+        - error: error description, only present if error occurred for the updater
 
         :return: dict
         """
