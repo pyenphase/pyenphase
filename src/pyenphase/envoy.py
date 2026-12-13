@@ -4,6 +4,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import replace
 from functools import cached_property, partial
 from http import HTTPStatus
@@ -1088,12 +1089,14 @@ class Envoy:
 
         self._request_continue_result = 0
 
-        update_result: dict[str, Any] = {}
-        update_result.update({"success": False})
-        update_result.update({"started": time.time()})
-        update_result.update({"continue_update": self._request_continue_update})
-        update_result.update({"updaters": {}})
-        update_result.update({"settings": self.set_retry_policy()})
+        update_result: dict[str, Any] = {
+            "success": False,
+            "coverage": 0,
+            "started": time.time(),
+            "continue_update": self._request_continue_update,
+            "updaters": {},
+            "settings": self.set_retry_policy(),
+        }
         self._update_result = update_result
         for updater in self._updaters:
             try:
@@ -1167,14 +1170,11 @@ class Envoy:
         if self._request_continue_update and timed_out_count:
             _LOGGER.info("Timeouts during update: %s", timed_out_count)
         if updater_count and timed_out_count == updaters_done:
-            update_result.update(
-                {
-                    "error": f"Timeout for all tried updaters ({timed_out_count} of {updater_count})"
-                }
+            _msg = (
+                f"Timeout for all tried updaters ({timed_out_count} of {updater_count})"
             )
-            raise EnvoyCommunicationError(
-                f"Timeout for all all tried updaters ({timed_out_count} of {updater_count}"
-            )
+            update_result.update({"error": _msg})
+            raise EnvoyCommunicationError(_msg)
 
         # for non continue_update report success if all updaters did not have error
         # for continue_update report success if at least 1 updaters did not have error, coverage will signal amount
@@ -1231,7 +1231,7 @@ class Envoy:
 
         :return: dict
         """
-        return self._update_result
+        return deepcopy(self._update_result)
 
     async def _json_request(
         self, end_point: str, data: dict[str, Any] | None, method: str | None = None

@@ -998,7 +998,7 @@ async def test_retry_policy_with_continue_update(
         patch("time.monotonic", side_effect=time_array(100, 5)),
         pytest.raises(
             EnvoyCommunicationError,
-            match="Timeout for all",
+            match=re.escape("Timeout for all tried updaters (1 of 4)"),
         ),
     ):
         data = await envoy.update()
