@@ -1003,10 +1003,13 @@ async def test_retry_policy_with_continue_update(
     ):
         data = await envoy.update()
 
-    # only production/consumption have missing data
-    assert data == previous_data
+    # data is still previous data
+    assert envoy.data == previous_data
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 0
+    assert (
+        envoy.last_update_result["error"] == "Timeout for all tried updaters (1 of 4)"
+    )
 
     # test last update result returns no success if no updaters
     with patch.object(envoy, "_updaters", []):

@@ -1154,9 +1154,13 @@ class Envoy:
             _LOGGER.info("Timeouts during update: %s", timed_out_count)
         if updater_count and timed_out_count == updaters_done:
             self._update_result.update(
-                {"error": f"Timeout for all {timed_out_count} updaters"}
+                {
+                    "error": f"Timeout for all tried updaters ({timed_out_count} of {updater_count})"
+                }
             )
-            raise EnvoyCommunicationError(f"Timeout for all {timed_out_count} updaters")
+            raise EnvoyCommunicationError(
+                f"Timeout for all all tried updaters ({timed_out_count} of {updater_count}"
+            )
 
         # for non continue_update report success if all updaters did not have error
         # for continue_update report success if at least 1 updaters did not have error, coverage will signal amount
