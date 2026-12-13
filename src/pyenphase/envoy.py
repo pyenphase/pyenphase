@@ -1089,6 +1089,7 @@ class Envoy:
         self._update_result.update({"success": False})
         self._update_result.update({"started": time.time()})
         self._update_result.update({"continue_update": self._request_continue_update})
+        self._update_result.update({"updaters": {}})
         for updater in self._updaters:
             try:
                 updater_name = type(updater).__name__
@@ -1099,14 +1100,14 @@ class Envoy:
 
                 updaters_done += 1
                 worker = f"{updaters_done} of {updater_count}"
-                self._update_result.update(
+                self._update_result["updaters"].update(
                     {updater_name: {"log": f"{worker}", "timed_out": False}}
                 )
                 await updater.update(data)
             except TimeoutError as err:
                 # catch timeout before clienterror
                 timed_out_count += 1
-                self._update_result[updater_name].update(
+                self._update_result["updaters"][updater_name].update(
                     {"timed_out": True, "error": f"Timeout {err!s}"}
                 )
                 if not self._request_continue_update:
@@ -1114,14 +1115,14 @@ class Envoy:
                     raise EnvoyCommunicationError(f"Timeout {err!s}") from err
                 worker = f"{updaters_done} of {updater_count}"
             except aiohttp.ClientError as err:
-                self._update_result[updater_name].update(
+                self._update_result["updaters"][updater_name].update(
                     {"error": f"aiohttp ClientError {err!s}"}
                 )
                 self._update_result.update({"error": f"aiohttp ClientError {err!s}"})
                 raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
             except Exception as err:
                 # only to register error in last result
-                self._update_result[type(updater).__name__].update(
+                self._update_result["updaters"][updater_name].update(
                     {"error": f"Exception {err!s}"}
                 )
                 self._update_result.update({"error": f"Exception {err!s}"})
@@ -1139,7 +1140,7 @@ class Envoy:
 
             result = f"{worker}, done after {round(done_at - update_start, 1)}, result: {self._request_continue_result}"
             time_info = f", max_delay {self._request_max_delay}"
-            self._update_result[type(updater).__name__].update(
+            self._update_result["updaters"][updater_name].update(
                 {"log": f"{result}{time_info}"}
             )
 
@@ -1148,7 +1149,7 @@ class Envoy:
                 # check if deadline passed on this
                 time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {timed_out_count}"
                 _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
-                self._update_result[updater_name].update(
+                self._update_result["updaters"][updater_name].update(
                     {"log": f"{result}{time_info}"}
                 )
                 # exit updating if time runs out but keep data
