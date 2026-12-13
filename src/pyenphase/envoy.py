@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import replace
 from functools import cached_property, partial
 from http import HTTPStatus
@@ -152,6 +153,12 @@ def get_updaters() -> list[type[EnvoyUpdater]]:
     return UPDATERS
 
 
+# signals request() must check if time if dealine time is still left before executing the request
+request_on_deadline: ContextVar[bool] = ContextVar("request_on_deadline", default=False)
+# if request on deadline is set, use this value as the deadline, used by update()
+request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0)
+
+
 class Envoy:
     """Class for communicating with an envoy."""
 
@@ -218,8 +225,6 @@ class Envoy:
         self._request_wait_multiplier: float = 2
         self._request_continue_update: bool = False
         self._request_continue_result: int = 0
-        self._request_on_deadline: bool = False
-        self._request_deadline: float = 0.0
         self._request_last_attempts: int = 0
         self._request_last_elapsed: float = 0.0
         self._request_last_endpoint: str = ""
@@ -453,15 +458,15 @@ class Envoy:
         self._request_last_attempts = 0
         self._request_last_elapsed = 0
         self._request_last_endpoint = endpoint
-        self._request_last_on_deadline = self._request_on_deadline
+        self._request_last_on_deadline = request_on_deadline.get()
 
         max_delay: int | float = self._request_max_delay
         now = time.monotonic()
         # if update set request_on_deadline then make sure
         # we don't exceed it. for internal use by update only
-        if self._request_on_deadline and self._request_deadline > 0.0:
+        if request_on_deadline.get() and (request_deadline.get() > 0.0):
             max_delay = min(
-                self._request_deadline - now,
+                request_deadline.get() - now,
                 self._request_max_delay,
             )
             _LOGGER.debug(
@@ -1087,8 +1092,11 @@ class Envoy:
         for updater in self._updaters:
             try:
                 updater_name = type(updater).__name__
-                self._request_on_deadline = self._request_continue_update
-                self._request_deadline = dead_line
+                token_on_deadline = request_on_deadline.set(
+                    self._request_continue_update
+                )
+                token_deadline = request_deadline.set(dead_line)
+
                 updaters_done += 1
                 worker = f"{updaters_done} of {updater_count}"
                 self._update_result.update(
@@ -1119,8 +1127,8 @@ class Envoy:
                 self._update_result.update({"error": f"Exception {err!s}"})
                 raise
             finally:
-                self._request_on_deadline = False
-                self._request_deadline = 0.0
+                request_on_deadline.reset(token_on_deadline)
+                request_deadline.reset(token_deadline)
 
             done_at = time.monotonic()
             time_left = dead_line - done_at
