@@ -1133,7 +1133,7 @@ class Envoy:
         # if all updaters done timed, out raise
         self._update_result.update({"coverage": self._request_continue_result})
         self._update_result.update({"updaters": updater_status})
-        if timed_out_count == updaters_done:
+        if updater_count and timed_out_count == updaters_done:
             self._update_result.update(
                 {"error": f"Timeout for all {timed_out_count} updaters"}
             )
@@ -1145,6 +1145,8 @@ class Envoy:
             if self._request_continue_update
             else (self._request_continue_result == 100)
         )
+        if not updater_count:
+            self._update_result.update({"error": "No updaters registered"})
 
         self._validate_update(data)
         self._update_result.update({"success": success})

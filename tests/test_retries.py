@@ -1006,3 +1006,10 @@ async def test_retry_policy_with_continue_update(
     assert data == previous_data
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 0
+
+    # test last update result returns no success if no updaters
+    with patch.object(envoy, "_updaters", []):
+        data = await envoy.update()
+    assert not envoy.last_update_result["success"]
+    assert not envoy.last_update_result["coverage"]
+    assert envoy.last_update_result["error"] == "No updaters registered"
