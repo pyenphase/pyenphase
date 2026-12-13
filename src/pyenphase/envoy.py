@@ -502,7 +502,6 @@ class Envoy:
         wait_multiplier: float | None = None,
         continue_update: bool | None = None,
         timeout: float | aiohttp.ClientTimeout | None = None,
-        history_size: int | None = None,
     ) -> dict[str, Any]:
         """
         Set :py:meth:`pyenphase.Envoy.request` and
