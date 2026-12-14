@@ -46,7 +46,6 @@ from .const import (
     LOCAL_TIMEOUT,
     MAX_PROBE_REQUEST_ATTEMPTS,
     MAX_PROBE_REQUEST_DELAY,
-    RETRY_ELEMENTS,
     URL_ACB_CONFIG,
     URL_DRY_CONTACT_SETTINGS,
     URL_DRY_CONTACT_STATUS,
@@ -57,6 +56,7 @@ from .const import (
     URL_INVENTORY,
     URL_TARIFF,
     EnvoyOptions,
+    RetryElements,
     SupportedFeatures,
 )
 from .exceptions import (
@@ -594,11 +594,11 @@ class Envoy:
             self._timeout,
         )
         return {
-            RETRY_ELEMENTS.MAX_ATTEMPTS.value: self._request_max_attempts,
-            RETRY_ELEMENTS.MAX_DELAY.value: self._request_max_delay,
-            RETRY_ELEMENTS.WAIT_MULTIPLIER.value: self._request_wait_multiplier,
-            RETRY_ELEMENTS.CONTINUE_UPDATE.value: self._request_continue_update,
-            RETRY_ELEMENTS.TIMEOUT.value: self._timeout,
+            RetryElements.MAX_ATTEMPTS.value: self._request_max_attempts,
+            RetryElements.MAX_DELAY.value: self._request_max_delay,
+            RetryElements.WAIT_MULTIPLIER.value: self._request_wait_multiplier,
+            RetryElements.CONTINUE_UPDATE.value: self._request_continue_update,
+            RetryElements.TIMEOUT.value: self._timeout,
         }
 
     @property

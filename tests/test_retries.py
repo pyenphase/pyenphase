@@ -16,8 +16,8 @@ from pyenphase.const import (
     DEFAULT_MAX_REQUEST_ATTEMPTS,
     DEFAULT_MAX_REQUEST_DELAY,
     MAX_PROBE_REQUEST_ATTEMPTS,
-    RETRY_ELEMENTS,
     URL_PRODUCTION_JSON,
+    RetryElements,
 )
 from pyenphase.exceptions import (
     EnvoyAuthenticationRequired,
@@ -820,10 +820,10 @@ async def test_retry_policy_with_continue_update(
     # note that in this test time does not move on purpose
     # we want to test continuation before time is elapsed
     result = envoy.set_retry_policy(continue_update=True, timeout=15.0)
-    assert result[RETRY_ELEMENTS.TIMEOUT] == 15.0
-    assert result[RETRY_ELEMENTS.CONTINUE_UPDATE]
-    assert result[RETRY_ELEMENTS.MAX_ATTEMPTS] == DEFAULT_MAX_REQUEST_ATTEMPTS
-    assert result[RETRY_ELEMENTS.MAX_DELAY] == DEFAULT_MAX_REQUEST_DELAY
+    assert result[RetryElements.TIMEOUT] == 15.0
+    assert result[RetryElements.CONTINUE_UPDATE]
+    assert result[RetryElements.MAX_ATTEMPTS] == DEFAULT_MAX_REQUEST_ATTEMPTS
+    assert result[RetryElements.MAX_DELAY] == DEFAULT_MAX_REQUEST_DELAY
 
     override_mock(
         mock_aioresponse,

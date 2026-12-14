@@ -298,7 +298,7 @@ class EnvoyOptions(enum.IntFlag):
     V2_ACB_MODE = enum.auto()
 
 
-class RETRY_ELEMENTS(enum.StrEnum):
+class RetryElements(enum.StrEnum):
     """Dict keys for retry policy result."""
 
     MAX_ATTEMPTS = "max_attempts"  #: maximum attempts for a retry
