@@ -1108,6 +1108,15 @@ class Envoy:
         :raises EnvoyClientClosedError: when aiohttp client is closed
         :return: Collected Envoy data
         """
+        update_result: dict[str, Any] = {
+            "success": False,
+            "coverage": 0,
+            "started": time.time(),
+            "continue_update": self._request_continue_update,
+            "updaters": {},
+            "settings": self.set_retry_policy(),
+        }
+
         # Some of the updaters user the same endpoint
         # so we cache the 200 responses for each update
         # cycle to not make duplicate requests
@@ -1126,19 +1135,14 @@ class Envoy:
         dead_line = self._request_max_delay + update_start
 
         self._request_continue_result = 0
-
-        update_result: dict[str, Any] = {
-            "success": False,
-            "coverage": 0,
-            "started": time.time(),
-            "continue_update": self._request_continue_update,
-            "updaters": {
+        update_result["updaters"].update(
+            {
                 type(updater).__name__: {"status": "skipped", "log": "deadline passed"}
                 for updater in self._updaters
-            },
-            "settings": self.set_retry_policy(),
-        }
+            }
+        )
         self._update_result = update_result
+
         for updater in self._updaters:
             try:
                 updater_name = type(updater).__name__
