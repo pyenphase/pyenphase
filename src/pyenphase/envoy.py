@@ -162,7 +162,7 @@ request_on_deadline: ContextVar[bool] = ContextVar("request_on_deadline", defaul
 # if request on deadline is set, use this value as the deadline, used by update()
 request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0)
 # override for request max_delay
-request_max_delay: ContextVar[int | float] = ContextVar("request_deadline")
+request_max_delay: ContextVar[int | float] = ContextVar("request_max_delay")
 # override for request max_attempts
 request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
 # signals request tu use stop_before_delay instead stop_after_delay
@@ -1116,6 +1116,7 @@ class Envoy:
             "updaters": {},
             "settings": self.set_retry_policy(),
         }
+        self._update_result = update_result
 
         # Some of the updaters user the same endpoint
         # so we cache the 200 responses for each update
@@ -1141,7 +1142,6 @@ class Envoy:
                 for updater in self._updaters
             }
         )
-        self._update_result = update_result
 
         for updater in self._updaters:
             try:
