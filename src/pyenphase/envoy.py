@@ -21,8 +21,11 @@ from tenacity import (
     retry_if_exception_type,
     stop_after_attempt,
     stop_after_delay,
+    stop_before_delay,
     wait_random_exponential,
 )
+from tenacity.stop import StopBaseT
+from tenacity.wait import WaitBaseT
 
 from pyenphase.anonymization import anonymize_serials
 from pyenphase.models.dry_contacts import DryContactStatus
@@ -154,10 +157,16 @@ def get_updaters() -> list[type[EnvoyUpdater]]:
     return UPDATERS
 
 
-# signals request() must check if time if dealine time is still left before executing the request
+# signals request() must check if time deadline is not exceeded before executing the request
 request_on_deadline: ContextVar[bool] = ContextVar("request_on_deadline", default=False)
 # if request on deadline is set, use this value as the deadline, used by update()
 request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0)
+# override for request max_delay
+request_max_delay: ContextVar[int | float] = ContextVar("request_deadline")
+# override for request max_attempts
+request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
+# signals request tu use stop_before_delay instead stop_after_delay
+request_stop_before: ContextVar[bool] = ContextVar("request_stop_before", default=False)
 
 
 class Envoy:
@@ -225,6 +234,7 @@ class Envoy:
         self._request_max_delay: int = DEFAULT_MAX_REQUEST_DELAY
         self._request_wait_multiplier: float = 2
         self._request_continue_update: bool = False
+        self._request_stop_before: bool = False
         self._request_continue_result: int = 0
         self._request_last_attempts: int = 0
         self._request_last_elapsed: float = 0.0
@@ -431,24 +441,24 @@ class Envoy:
         """
         Make a request to the Envoy.
 
-        Send GET or POST request to Envoy. Defaults to GET, specify
-        data dictionary to perform a POST. Only specify the endpoint
-        path in the Envoy, HTTP type and Envoy address is prepended
-        to form full URL based on authentication method.
+        Send GET or POST request to the Envoy. Defaults to a GET request,
+        specify a data dictionary to perform a POST request. Only specify
+        the endpoint path in the Envoy, HTTP type and Envoy address are
+        prepended to form full URL based on authentication method.
 
-        Request retries on client connection issues or timeouts.
+        Request retries requests on client connection issues or timeouts.
         By default it will retry up to
         :py:attr:`~pyenphase.const.DEFAULT_MAX_REQUEST_ATTEMPTS` times
         or :py:attr:`~pyenphase.const.DEFAULT_MAX_REQUEST_DELAY` sec
-        elapsed which ever exceeds settings first when checked before
-        next retry. Refer to py:meth:`pyenphase.Envoy.set_retry_policy`
-        to adjust these settings and a description how.
+        elapsed which ever exceeds settings first when checked at the end
+        of retry. Refer to :py:meth:`pyenphase.Envoy.set_retry_policy`
+        a description on to adjust these settings.
 
-        :param endpoint: Envoy Endpoint to access, start with leading /
+        :param endpoint: Envoy Endpoint to access, must start start with leading /
         :param data: optional data dictionary to send to the Envoy.
             Defaults to none, if none a GET request is issued.
         :param method: HTTP method to use when sending data dictionary,
-            if none and data is specified, POST is default.
+            if none and data is specified, POST is used.
         :raises EnvoyAuthenticationRequired: if no prior authentication
             was completed or HTTP status 401 or 404 is returned
         :raises aiohttp.ClientError: on communication errors once retries are exhausted
@@ -461,30 +471,40 @@ class Envoy:
         self._request_last_endpoint = endpoint
         self._request_last_on_deadline = request_on_deadline.get()
 
-        max_delay: int | float = self._request_max_delay
+        max_delay: int | float = (
+            original_delay := request_max_delay.get(self._request_max_delay)
+        )
+        max_attempts: int | float = request_max_attempts.get(self._request_max_attempts)
+
+        stop_policy: StopBaseT = (
+            stop_after_delay(max_delay) | stop_after_attempt(max_attempts)
+            if not request_stop_before.get()
+            else stop_before_delay(max_delay) | stop_after_attempt(max_attempts)
+        )
+        wait_policy: WaitBaseT = wait_random_exponential(
+            multiplier=self._request_wait_multiplier, max=5
+        )
         now = time.monotonic()
         # if update set request_on_deadline then make sure
         # we don't exceed it. for internal use by update only
+        # to catch overall timeout for updaters with multiple requests
         if request_on_deadline.get() and (request_deadline.get() > 0.0):
             max_delay = min(
                 request_deadline.get() - now,
-                self._request_max_delay,
+                original_delay,
             )
             _LOGGER.debug(
-                "request with continue_update for %s, available time: %s of %s",
+                "Request with continue_update for %s, available time: %s of %s",
                 endpoint,
                 round(max_delay, 1),
-                self._request_max_delay,
+                original_delay,
             )
             if max_delay <= 0.0:
                 raise TimeoutError(f"Timeout delay expired {max_delay}")
 
         async for attempt in AsyncRetrying(
-            wait=wait_random_exponential(
-                multiplier=self._request_wait_multiplier, max=5
-            ),
-            stop=stop_after_delay(max_delay)
-            | stop_after_attempt(self._request_max_attempts),
+            wait=wait_policy,
+            stop=stop_policy,
             retry=retry_if_exception_type(
                 (
                     aiohttp.ClientError,
@@ -508,44 +528,53 @@ class Envoy:
         wait_multiplier: float | None = None,
         continue_update: bool | None = None,
         timeout: float | aiohttp.ClientTimeout | None = None,
+        stop_before: bool | None = None,
     ) -> dict[str, Any]:
         """
         Set :py:meth:`pyenphase.Envoy.request` and
         :py:meth:`~pyenphase.Envoy.update` retry parameters.
 
-        Each request call is allowed timeout second before it
-        times out. Upon a timeout or clienterror, a retry will
-        be executed when neither max_attempts have been tried
-        nor max_delay time is exceeded since the first try.
-        Some random wait time based on the wait_multiplier is
+        Each request call is allowed timeout seconds before it times out.
+        Upon a timeout or clienterror, a retry will be executed when neither
+        max_attempts have been tried nor max_delay time is exceeded since
+        the first try. Some random wait time based on the wait_multiplier is
         inserted before the next retry is started.
 
-        A request with 2 max attempts, 45 second timeout will
-        take 45 + random_wait_time + 45 seconds before it finally
-        raises a TimeoutError.
+        A request with 2 max attempts, 45 second timeout will take 45 +
+        random_wait_time + 45 seconds before it finally raises a TimeoutError.
 
-        The random_wait_time between retries is a random value between
-        0 and an upper limit, starting with the wait_multiplier value
-        and increasing with each try using `multiplier * (2 ^ (attempt_number - 1))`
-        but no more then 5.
+        The maximum time a request may take is controlled by max_delay. Upon
+        a failed try time used is compared to the max_delay and if not yet exceed
+        a new attempt is allowed after the random_wait_time. By default the
+        random_wait_time is not accounted for in the retry decision. The new
+        try may actually start beyonf the max_delay. Use the `stop_before`
+        parameter to let the retry decision account for this addrional
+        random_wait_time so a request never starts beyonf the max_dealy.
+
+        A request with 3 max attempts, max_delay time of 92 seconds, 45 second
+        timeout, assumed first random_wait_time will take 45 + 1 + 45 seconds and
+        will start a next retry if stop_before is not set. With stop_before set
+        it will only start a next retry is random_wait_time is less then 1 second.
+
+        The random_wait_time between retries is a random value between 0 and an
+        upper limit, starting with the wait_multiplier value and increasing with
+        each try using `multiplier * (2 ^ (attempt_number - 1))` but no more then 5.
 
         The :py:meth:`~pyenphase.Envoy.update` method uses the
-        :py:meth:`pyenphase.Envoy.request` internally and by default
-        uses the retry settings for each individual request issued by the
-        updaters it uses.
-
+        :py:meth:`pyenphase.Envoy.request` internally and by default uses the retry
+        settings for each individual request issued by the updaters it uses.
 
         If continue_update is set then :py:meth:`~pyenphase.Envoy.update` will
         continue with next updater on a request timeout if max_delay is not yet exceeded.
-        With continue_update set, Max_delay is used as maximum elapsed time for the whole update method instead for each individual request.
-        This only applies to TimeoutErrors, other errors still raise.
+        With continue_update set, Max_delay is used as maximum elapsed time for the whole
+        update method instead for each individual request. This only applies to TimeoutErrors,
+        other errors still raise.
 
         To use such a continuation effectively, make sure to set max_attempts to a value
         that will not cause a single retry to exceed the max_delay time. For
         example, 1 or 2 retry attempts with a 45 second timeout and a random
         first retry wait time up to 2 seconds will leave time for a next updater
         if max_delay is > 92.
-
 
         Note: when using update() as a first discovery call after the Probe call or with
         Probe called from update(), do not use it with `continue_update` enabled
@@ -573,6 +602,11 @@ class Envoy:
             , setting is not changed. Default setting for each instantiated Envoy
             is 10 sec connection and 45 sec read timeouts
             (:py:attr:`~pyenphase.const.LOCAL_TIMEOUT`).
+        :param stop_before: When set account for inserted wait time between retries
+            when checking if next retry is within allowed time.  Optional, if not
+            specified, setting is not changed. Default setting is False, next retry
+            may start if the end of previous try is within allowed time, even if it
+            would actually after allowed time start as result of inserted wait time.
         :returns: dict with resulting retry settings
         """
         if max_attempts is not None:
@@ -585,6 +619,8 @@ class Envoy:
             self._request_continue_update = continue_update
         if timeout is not None:
             self._timeout = timeout
+        if stop_before is not None:
+            self._request_stop_before = stop_before
         _LOGGER.debug(
             "Request retries set to %s attempts, %s seconds maximum elapsed time, wait multiplier %s, continue_update %s, timeout %s",
             self._request_max_attempts,
@@ -599,6 +635,7 @@ class Envoy:
             RetryElements.WAIT_MULTIPLIER.value: self._request_wait_multiplier,
             RetryElements.CONTINUE_UPDATE.value: self._request_continue_update,
             RetryElements.TIMEOUT.value: self._timeout,
+            RetryElements.STOP_BEFORE.value: self._request_stop_before,
         }
 
     @property
@@ -1033,28 +1070,29 @@ class Envoy:
         If probe was never executed, it will be executed.
 
         Update uses the :py:meth:`~pyenphase.Envoy.request` method internally
-        and by default uses the request retry settings for each individual
-        request issued by the updaters it uses to refresh the data. Any timeout
-        in one of the endpoint requests, will raise EnvoyCommunicationError,
-        ending the overall update and not returning any data.
+        By default it uses the request retry settings for each individual
+        request issued by the updaters it activates. Any timeout in one of the
+        endpoint requests, will raise EnvoyCommunicationError, ending the
+        overall update and not returning any data.
 
         Optionally update can be used in a `continue_update` mode. In this mode
-        the maximum allowed time is used for the whole update and not for
-        individual requests. When used with appropriate max_delay, max_attempts
-        and timeout values it allows for the collection of additional data when
-        1 endpoint times out. See :py:meth:`~pyenphase.Envoy.set_retry_policy`.
-        how to set these values including `continue_update` mode.
+        it will continue with a next updater if one times out. It will do so
+        until the maximum allowed time is used. When used with appropriate
+        max_delay, max_attempts and timeout values it allows for the collection
+        of additional data when 1 endpoint times out. See
+        :py:meth:`~pyenphase.Envoy.set_retry_policy` how to set these values,
+        including the `continue_update` mode.
 
         This allows for 2 strategies. One is to leave `continue_update` disabled
-        end update when a single endpoint times out. Set attempts and time so
-        it covers the slowest endpoint. If many endpoints are slow the overall
+        and end an update when a single endpoint times out. Set attempts and time
+        to cover the slowest endpoint. If many endpoints are slow the overall
         time for update to finish may be extended.
 
-        As an alternative, enable `continue_update` if endpoint response times
+        Alternatively, enable `continue_update` if endpoint response times
         vary at occasions. Set attempts and timeout to cover average cases and
-        set time to allow for overall update time. This would allow trying all
-        endpoints and only return data for those that did not time out. No
-        TimeoutError is raised, unless all endpoints timed out. Data
+        set max_delay time to allow for overall update time. This would allow
+        trying all endpoints and only return data for those that did not time out.
+        No TimeoutError is raised, unless all endpoints timed out. Data
         for endpoints that timed out will be `None` or `{}`, your application
         must be able to handle that.
 
@@ -1094,7 +1132,10 @@ class Envoy:
             "coverage": 0,
             "started": time.time(),
             "continue_update": self._request_continue_update,
-            "updaters": {},
+            "updaters": {
+                type(updater).__name__: {"status": "skipped", "log": "deadline passed"}
+                for updater in self._updaters
+            },
             "settings": self.set_retry_policy(),
         }
         self._update_result = update_result
@@ -1109,14 +1150,14 @@ class Envoy:
                 updaters_done += 1
                 worker = f"{updaters_done} of {updater_count}"
                 update_result["updaters"].update(
-                    {updater_name: {"log": f"{worker}", "timed_out": False}}
+                    {updater_name: {"log": f"{worker}", "status": "started"}}
                 )
                 await updater.update(data)
             except TimeoutError as err:
                 # catch timeout before clienterror
                 timed_out_count += 1
                 update_result["updaters"][updater_name].update(
-                    {"timed_out": True, "error": f"Timeout {err!s}"}
+                    {"status": "timeout", "error": f"Timeout {err!s}"}
                 )
                 if not self._request_continue_update:
                     update_result.update({"error": f"Timeout {err!s}"})
@@ -1124,17 +1165,20 @@ class Envoy:
                 worker = f"{updaters_done} of {updater_count}"
             except aiohttp.ClientError as err:
                 update_result["updaters"][updater_name].update(
-                    {"error": f"aiohttp ClientError {err!s}"}
+                    {"error": f"aiohttp ClientError {err!s}", "status": "error"}
                 )
                 update_result.update({"error": f"aiohttp ClientError {err!s}"})
                 raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
             except Exception as err:
                 # only to register error in last result
                 update_result["updaters"][updater_name].update(
-                    {"error": f"Exception {err!s}"}
+                    {"error": f"Exception {err!s}", "status": "error"}
                 )
                 update_result.update({"error": f"Exception {err!s}"})
                 raise
+            else:
+                update_result["updaters"][updater_name].update({"status": "done"})
+
             finally:
                 request_on_deadline.reset(token_on_deadline)
                 request_deadline.reset(token_deadline)
@@ -1226,8 +1270,13 @@ class Envoy:
             - time left: 149.0 of 150: time left of overall time budget
             - timeouts 0: number of timeout that occurred
             - result: 50: coverage (see above) after this updater completed
-        - timed_out: bool signalling if the updater timed out
+            - deadline passed: updater was not processed, no further details
         - error: error description, only present if error occurred for the updater
+        - status: result of processing:
+            - done: made it to the end without issues
+            - timeout: had timeout
+            - error: had an error
+            - skipped: was never executed because of prior timeout
 
         :return: dict
         """

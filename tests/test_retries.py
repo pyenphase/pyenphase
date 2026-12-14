@@ -774,6 +774,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 100
     assert envoy.last_update_result["success"]
     assert not envoy.last_update_result["continue_update"]
+    print(envoy.last_update_result)
 
     # by default continue_update is disabled
     # ctmeters collected before production / consumption
@@ -801,6 +802,7 @@ async def test_retry_policy_with_continue_update(
         match="Timeout Test production timeoutexception",
     ):
         await envoy.update()
+    print(envoy.last_update_result)
 
     stats = envoy.last_request_statistics
     assert "attempt_number" in stats
@@ -813,6 +815,7 @@ async def test_retry_policy_with_continue_update(
     # full timeout will not return data
     # and leave previous data unaltered
     assert envoy.data == previous_data
+    print(envoy.last_update_result)
 
     # set policy to let update continue on timeout
     # with next updater if overall time is not exceeded
@@ -982,6 +985,7 @@ async def test_retry_policy_with_continue_update(
     # 3 out of 4 updaters has data
     assert envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 75
+    print(envoy.last_update_result)
 
     previous_data = deepcopy(data)
 
@@ -992,6 +996,7 @@ async def test_retry_policy_with_continue_update(
         timeout=14.1,
         max_attempts=1,
         wait_multiplier=0,
+        stop_before=True,
     )
 
     with (
@@ -1010,6 +1015,7 @@ async def test_retry_policy_with_continue_update(
     assert (
         envoy.last_update_result["error"] == "Timeout for all tried updaters (1 of 4)"
     )
+    print(envoy.last_update_result)
 
     envoy.set_retry_policy(
         max_delay=3,
