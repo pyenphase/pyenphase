@@ -1103,7 +1103,7 @@ class Envoy:
 
             try:
                 data = await envoy.update()
-            except EnvoyPartialData as err:
+            except EnvoyPartialUpdate as err:
                 update_status = err.args[0]
                 partial_data = envoy.data
             except EnvoyCommunicationError:
@@ -1111,7 +1111,8 @@ class Envoy:
 
         See :py:meth:`~pyenphase.Envoy.set_retry_policy` how to configure these
         settings, including the `continue_update` mode. To inspect update success
-        use :py:meth:`~pyenphase.Envoy.last_update_result`. The
+        use :py:meth:`~pyenphase.Envoy.last_update_result`. The update status is
+        also included in the EnvoyPartialUpdate exception arguments when raised.
 
         Note: when using update() as a first discovery after a Probe call or with the Probe
         called from it, do not use `continue_update` enabled as there is no way to distinguish
@@ -1301,13 +1302,13 @@ class Envoy:
             - time left: 149.0 of 150: time left of overall time budget
             - timeouts 0: number of timeout that occurred
             - result: 50: coverage (see above) after this updater completed
-            - deadline passed: updater was not processed, no further details
+            - not-started: updater was not processed, no further details
         - error: error description, only present if error occurred for the updater
         - status: result of processing:
             - done: made it to the end without issues
             - timeout: had timeout
             - error: had an error
-            - skipped: was never executed because of prior timeout
+            - not-started: was never executed because of prior timeout
 
         :return: dict
         """
