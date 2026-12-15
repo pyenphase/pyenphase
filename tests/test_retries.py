@@ -1,5 +1,6 @@
 """Test tenacity retry functioning."""
 
+import itertools
 import logging
 import re
 from copy import deepcopy
@@ -748,17 +749,6 @@ async def test_session_closed_at_update(
     assert stats["attempt_number"] == 1
 
 
-def time_array(start: float = 100.0, step: float = 1.0) -> list[float]:
-    """
-    Create a monotonic time array
-
-    :param start: first value in list
-    :param step: time between each generated value
-    :return: list with stepped values
-    """
-    return [start + step * i for i in range(1, 100)]
-
-
 @pytest.mark.asyncio
 async def test_retry_policy_with_continue_update(
     mock_aioresponse: aioresponses,
@@ -985,7 +975,7 @@ async def test_retry_policy_with_continue_update(
 
     # test with moving time to exceed max_delay in production updater
     update_result = {}
-    with patch("time.monotonic", side_effect=time_array(100, 0.8)):
+    with patch("time.monotonic", side_effect=itertools.count(start=100, step=0.8)):
         try:
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
@@ -1030,7 +1020,7 @@ async def test_retry_policy_with_continue_update(
     )
 
     update_result = {}
-    with patch("time.monotonic", side_effect=time_array(100, 0.2)):
+    with patch("time.monotonic", side_effect=itertools.count(start=100, step=0.2)):
         try:
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
@@ -1065,7 +1055,7 @@ async def test_retry_policy_with_continue_update(
 
     update_result = {}
     with (
-        patch("time.monotonic", side_effect=time_array(100, 5)),
+        patch("time.monotonic", side_effect=itertools.count(start=100, step=5)),
         pytest.raises(EnvoyCommunicationError, match="Timeout for all"),
     ):
         data = await envoy.update()
@@ -1122,7 +1112,7 @@ async def test_retry_policy_with_continue_update(
     # catch the retry methods
     interceptor = retry_calls()
     with (
-        patch("time.monotonic", side_effect=time_array(100, 0.2)),
+        patch("time.monotonic", side_effect=itertools.count(start=100, step=0.2)),
         patch("pyenphase.envoy.stop_after_delay", new=interceptor.patched_after),
         patch("pyenphase.envoy.stop_before_delay", new=interceptor.patched_before),
         pytest.raises(EnvoyPartialUpdate),
@@ -1146,7 +1136,7 @@ async def test_retry_policy_with_continue_update(
     # catch the retry methods
     interceptor = retry_calls()
     with (
-        patch("time.monotonic", side_effect=time_array(100, 0.2)),
+        patch("time.monotonic", side_effect=itertools.count(start=100, step=0.2)),
         patch("pyenphase.envoy.stop_after_delay", new=interceptor.patched_after),
         patch("pyenphase.envoy.stop_before_delay", new=interceptor.patched_before),
         pytest.raises(EnvoyPartialUpdate),
