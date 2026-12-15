@@ -1097,17 +1097,30 @@ class Envoy:
         trying all endpoints and only return data for those that did not time out.
         No TimeoutError is raised, unless all endpoints timed out. Instead
         EnvoyPartialUpdate is raised. Data for endpoints that timed out will be
-        `None` or `{}`, your application must be able to handle that.
+        `None` or `{}`, your application must be able to handle that. Make sure
+        the catch EnvoyPartialUpdate before EnvoyError.
 
         .. code-block:: python
 
+            partial_update: bool = False
             try:
                 data = await envoy.update()
             except EnvoyPartialUpdate as err:
+                # catch EnvoyPartialUpdate before EnvoyError
                 update_status = err.args[0]
                 partial_data = envoy.data
+                partial_update = True
             except EnvoyCommunicationError:
                 # disaster strikes
+                pass
+            except EnvoyError as err:
+                # generic last catch
+                pass
+            if partial_update:
+                # evaluate if partial data can be used
+                # app must handle None and {} data
+                data = partial_data
+
 
         See :py:meth:`~pyenphase.Envoy.set_retry_policy` how to configure these
         settings, including the `continue_update` mode. To inspect update success
