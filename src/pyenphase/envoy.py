@@ -1248,8 +1248,10 @@ class Envoy:
         # Report success if all updaters did not have error
         # for non continue_update mode partial success does not apply, update raised already
         # for continue_update report partial success if at least 1 updaters did not have error, coverage will signal amount
-        success = self._request_continue_result == 100
-        partial = 0 < self._request_continue_result < 100
+        success = (
+            updaters_done == updater_count and timed_out_count == 0 and updaters_done
+        )
+        partial = not success and updaters_done > timed_out_count
 
         # backward compatible, no updaters was never raised and updated data
         if not updater_count:
