@@ -474,16 +474,8 @@ class Envoy:
         max_delay: int | float = (
             original_delay := request_max_delay.get(self._request_max_delay)
         )
-        max_attempts: int | float = request_max_attempts.get(self._request_max_attempts)
+        max_attempts: int = request_max_attempts.get(self._request_max_attempts)
 
-        stop_policy: StopBaseT = (
-            stop_after_delay(max_delay) | stop_after_attempt(max_attempts)
-            if not request_stop_before.get()
-            else stop_before_delay(max_delay) | stop_after_attempt(max_attempts)
-        )
-        wait_policy: WaitBaseT = wait_random_exponential(
-            multiplier=self._request_wait_multiplier, max=5
-        )
         now = time.monotonic()
         # if update set request_on_deadline then make sure
         # we don't exceed it. for internal use by update only
@@ -501,6 +493,15 @@ class Envoy:
             )
             if max_delay <= 0.0:
                 raise TimeoutError(f"Timeout delay expired {max_delay}")
+
+        stop_policy: StopBaseT = (
+            stop_after_delay(max_delay) | stop_after_attempt(max_attempts)
+            if not request_stop_before.get(self._request_stop_before)
+            else stop_before_delay(max_delay) | stop_after_attempt(max_attempts)
+        )
+        wait_policy: WaitBaseT = wait_random_exponential(
+            multiplier=self._request_wait_multiplier, max=5
+        )
 
         async for attempt in AsyncRetrying(
             wait=wait_policy,

@@ -9,7 +9,8 @@ from unittest.mock import patch
 import aiohttp
 import pytest
 from aioresponses import aioresponses
-from tenacity import wait_none
+from tenacity import wait_exponential, wait_none
+from tenacity.stop import stop_after_delay, stop_before_delay
 
 from pyenphase import Envoy
 from pyenphase.const import (
@@ -771,6 +772,7 @@ async def test_retry_policy_with_continue_update(
     await envoy.authenticate("username", "password")
     data = None
     data = await envoy.update()
+
     assert envoy.last_update_result["coverage"] == 100
     assert envoy.last_update_result["success"]
     assert not envoy.last_update_result["continue_update"]
@@ -809,6 +811,7 @@ async def test_retry_policy_with_continue_update(
     assert stats["attempt_number"] == 6
     assert stats["endpoint"] == URL_PRODUCTION_JSON
     assert not stats["on_deadline"]
+
     assert envoy.last_update_result["coverage"] == 25
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["continue_update"]
@@ -845,10 +848,12 @@ async def test_retry_policy_with_continue_update(
     assert data.system_consumption is None
     assert data.inverters
     assert envoy.data != previous_data
+
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]
     assert envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 75
+    assert envoy.last_update_result["continue_update"]
 
     previous_data = deepcopy(data)
 
@@ -870,13 +875,16 @@ async def test_retry_policy_with_continue_update(
 
     # data is previous data and no retries
     assert envoy.data == previous_data
+
     stats = envoy.last_request_statistics
     assert "attempt_number" in stats
     assert stats["attempt_number"] == 6
     assert stats["endpoint"] == URL_PRODUCTION_JSON
     assert stats["on_deadline"]
+
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 25
+    assert "error" in envoy.last_update_result
 
     # test one endpoint with other error with
     # continue update enabled. This should raise
@@ -893,11 +901,13 @@ async def test_retry_policy_with_continue_update(
 
     # data is previous data
     assert envoy.data == previous_data
+
     stats = envoy.last_request_statistics
     assert "attempt_number" in stats
     assert stats["attempt_number"] == 1
     assert stats["endpoint"] == URL_PRODUCTION_JSON
     assert stats["on_deadline"]
+
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 25
     assert envoy.last_update_result["error"] == "Exception Test production OSError"
@@ -924,6 +934,7 @@ async def test_retry_policy_with_continue_update(
 
     # data is previous data
     assert envoy.data == previous_data
+
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 0
 
@@ -951,9 +962,11 @@ async def test_retry_policy_with_continue_update(
     assert data.system_production is None
     assert data.system_consumption is None
     assert data.inverters == {}
+
     # one out of 4 updaters has data
     assert envoy.last_update_result["success"]
     assert envoy.last_update_result["coverage"] == 25
+
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]
 
@@ -996,7 +1009,6 @@ async def test_retry_policy_with_continue_update(
         timeout=14.1,
         max_attempts=1,
         wait_multiplier=0,
-        stop_before=True,
     )
 
     with (
@@ -1030,3 +1042,111 @@ async def test_retry_policy_with_continue_update(
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["coverage"]
     assert envoy.last_update_result["error"] == "No updaters registered"
+
+
+class retry_calls:
+    """Tenacity retry call interceptor."""
+
+    def __init__(self):
+        self.after_calls: int = 0
+        self.before_calls: int = 0
+        self.delay: int = 0
+        self.delay_history: list[int] = []
+        self.wait_calls: int = 0
+        self.max_wait: float = 0
+        self.multiplier: float = 0
+
+    def patched_after(self, max_delay: int) -> stop_after_delay:
+        self.after_calls += 1
+        self.delay = max_delay
+        self.delay_history.append(max_delay)
+        return stop_after_delay(max_delay=max_delay)
+
+    def patched_before(self, max_delay: int) -> stop_before_delay:
+        self.before_calls += 1
+        self.delay = max_delay
+        self.delay_history.append(max_delay)
+        return stop_before_delay(max_delay=max_delay)
+
+    def patched_wait_random(self, multiplier: float, max: float) -> wait_exponential:
+        self.wait_calls += 1
+        self.max_wait = max
+        self.multiplier = multiplier
+        return wait_exponential(multiplier=multiplier, max=max)
+
+
+@pytest.mark.parametrize(
+    (
+        "stop_before",
+        "after_calls",
+        "before_calls",
+        "max_delay",
+        "continue_update",
+        "step_size",
+        "unique_delay_values",
+        "wait_multiplier",
+    ),
+    [
+        # 5 updater run, no continue_update, delays the same test before and after waits
+        pytest.param(False, 5, 0, 100, False, 0.5, 1, 2, id="after_std"),
+        pytest.param(True, 0, 5, 100, False, 0.5, 1, 2, id="before_std"),
+        # 5 updater run, continue_update, 5 delays values test before and after waits
+        pytest.param(False, 5, 0, 100, True, 0.5, 5, 3, id="after_cont"),
+        pytest.param(True, 0, 5, 100, True, 0.5, 5, 3, id="before_cont"),
+        # 5 updater run, continue_update, monotonic time steps of 5 sec
+        # not all endpoints will make it. delay values only for updaters in time
+        pytest.param(False, 3, 0, 100, True, 5, 3, 2, id="after_50_cont_to"),
+        pytest.param(True, 0, 3, 100, True, 5, 3, 2, id="before_50_cont_to"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_retry_policy_with_stop_before(
+    mock_aioresponse: aioresponses,
+    test_client_session: aiohttp.ClientSession,
+    stop_before: bool,
+    after_calls: int,
+    before_calls: int,
+    max_delay: int,
+    continue_update: bool,
+    step_size: float,
+    unique_delay_values: int,
+    wait_multiplier: float,
+) -> None:
+    """Test envoy retry policy callbacks used."""
+    version = "7.6.175_with_cts"
+    start_7_firmware_mock(mock_aioresponse)
+    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    envoy = Envoy("127.0.0.1", client=test_client_session)
+    await envoy.setup()
+    await envoy.authenticate("username", "password")
+    # make sure probe ran so we don't use cache
+    await envoy.update()
+
+    envoy.set_retry_policy(
+        stop_before=stop_before,
+        max_delay=max_delay,
+        continue_update=continue_update,
+        wait_multiplier=wait_multiplier,
+    )
+
+    # catch the retry methods
+    interceptor = retry_calls()
+    with (
+        patch("time.monotonic", side_effect=time_array(100, step_size)),
+        patch("pyenphase.envoy.stop_after_delay", new=interceptor.patched_after),
+        patch("pyenphase.envoy.stop_before_delay", new=interceptor.patched_before),
+        patch(
+            "pyenphase.envoy.wait_random_exponential",
+            new=interceptor.patched_wait_random,
+        ),
+    ):
+        await envoy.update()
+
+    # verify retry calls against parameters
+    assert interceptor.after_calls == after_calls
+    assert interceptor.before_calls == before_calls
+    assert len(set(interceptor.delay_history)) == unique_delay_values
+    # verify set multiplier is used
+    assert interceptor.multiplier == wait_multiplier
+    # max wait value is fixed 5
+    assert interceptor.max_wait == 5
