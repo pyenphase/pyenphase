@@ -69,6 +69,7 @@ from .exceptions import (
     EnvoyError,
     EnvoyFeatureNotAvailable,
     EnvoyHTTPStatusError,
+    EnvoyPartialUpdate,
     EnvoyPoorDataQuality,
     EnvoyProbeFailed,
 )
@@ -1076,13 +1077,14 @@ class Envoy:
         endpoint requests, will raise EnvoyCommunicationError, ending the
         overall update and not returning any data.
 
-        Optionally update can be used in a `continue_update` mode. In this mode
+        Optionally, update can be used in a `continue_update` mode. In this mode
         it will continue with a next updater if one times out. It will do so
         until the maximum allowed time is used. When used with appropriate
         max_delay, max_attempts and timeout values it allows for the collection
-        of additional data when 1 endpoint times out. See
-        :py:meth:`~pyenphase.Envoy.set_retry_policy` how to set these values,
-        including the `continue_update` mode.
+        of additional data when endpoints time out. If not all data is returned
+        update will raise EnvoyPartialUpdate. The internal data is updated with
+        data collected, but not returned as update result. Updated data is
+        available in envoy.data.
 
         This allows for 2 strategies. One is to leave `continue_update` disabled
         and end an update when a single endpoint times out. Set attempts and time
@@ -1093,11 +1095,23 @@ class Envoy:
         vary at occasions. Set attempts and timeout to cover average cases and
         set max_delay time to allow for overall update time. This would allow
         trying all endpoints and only return data for those that did not time out.
-        No TimeoutError is raised, unless all endpoints timed out. Data
-        for endpoints that timed out will be `None` or `{}`, your application
-        must be able to handle that.
+        No TimeoutError is raised, unless all endpoints timed out. Instead
+        EnvoyPartialUpdate is raised. Data for endpoints that timed out will be
+        `None` or `{}`, your application must be able to handle that.
 
-        To inspect update success use :py:meth:`~pyenphase.Envoy.last_update_result`.
+        .. code-block:: python
+
+            try:
+                data = await envoy.update()
+            except EnvoyPartialData as err:
+                update_status = err.args[0]
+                partial_data = envoy.data
+            except EnvoyCommunicationError:
+                # disaster strikes
+
+        See :py:meth:`~pyenphase.Envoy.set_retry_policy` how to configure these
+        settings, including the `continue_update` mode. To inspect update success
+        use :py:meth:`~pyenphase.Envoy.last_update_result`. The
 
         Note: when using update() as a first discovery after a Probe call or with the Probe
         called from it, do not use `continue_update` enabled as there is no way to distinguish
@@ -1107,10 +1121,14 @@ class Envoy:
         :raises EnvoyCommunicationError: when aiohttp network or communication error occurs.
         :raises EnvoyHTTPStatusError: when HTTP status is not 2xx.
         :raises EnvoyClientClosedError: when aiohttp client is closed
+        :raises EnvoyPartialUpdate: when in continue_update mode and timeouterror occurred
+            for one or more updaters or total allowed time was exceeded and not all data
+            was collected in time. Error data contains last_update_result.
         :return: Collected Envoy data
         """
         update_result: dict[str, Any] = {
             "success": False,
+            "partial": False,
             "coverage": 0,
             "started": time.time(),
             "continue_update": self._request_continue_update,
@@ -1118,6 +1136,10 @@ class Envoy:
             "settings": self.set_retry_policy(),
         }
         self._update_result = update_result
+        self._request_continue_result = 0
+
+        continue_request = self._request_continue_update
+        dead_line: int | float = self._request_max_delay
 
         # Some of the updaters user the same endpoint
         # so we cache the 200 responses for each update
@@ -1128,61 +1150,63 @@ class Envoy:
 
         data = EnvoyData()
 
-        timed_out_count: int = 0
         updater_count = len(self._updaters)
+        timed_out_count: int = 0
         updaters_done = 0
         worker = f"{updaters_done} of {updater_count}"
+
         update_start = time.monotonic()
         previous_done_at = update_start
-        dead_line = self._request_max_delay + update_start
+        dead_line += update_start
 
-        self._request_continue_result = 0
         update_result["updaters"].update(
             {
-                type(updater).__name__: {"status": "skipped", "log": "deadline passed"}
+                type(updater).__name__: {"status": "not-started", "log": "not-started"}
                 for updater in self._updaters
             }
         )
 
         for updater in self._updaters:
             try:
-                updater_name = type(updater).__name__
-                token_on_deadline = request_on_deadline.set(
-                    self._request_continue_update
-                )
+                track_updater = update_result["updaters"][
+                    updater_name := type(updater).__name__
+                ]
+
+                token_on_deadline = request_on_deadline.set(continue_request)
                 token_deadline = request_deadline.set(dead_line)
 
                 updaters_done += 1
                 worker = f"{updaters_done} of {updater_count}"
-                update_result["updaters"].update(
+                track_updater.update(
                     {updater_name: {"log": f"{worker}", "status": "started"}}
                 )
+
                 await updater.update(data)
+                track_updater.update({"status": "done"})
+
             except TimeoutError as err:
-                # catch timeout before clienterror
+                # make sure to catch timeout before clienterror
                 timed_out_count += 1
-                update_result["updaters"][updater_name].update(
-                    {"status": "timeout", "error": f"Timeout {err!s}"}
-                )
-                if not self._request_continue_update:
+                track_updater.update({"status": "timeout", "error": f"Timeout {err!s}"})
+
+                if not continue_request:
                     update_result.update({"error": f"Timeout {err!s}"})
                     raise EnvoyCommunicationError(f"Timeout {err!s}") from err
+
                 worker = f"{updaters_done} of {updater_count}"
+
             except aiohttp.ClientError as err:
-                update_result["updaters"][updater_name].update(
+                track_updater.update(
                     {"error": f"aiohttp ClientError {err!s}", "status": "error"}
                 )
                 update_result.update({"error": f"aiohttp ClientError {err!s}"})
                 raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
+
             except Exception as err:
                 # only to register error in last result
-                update_result["updaters"][updater_name].update(
-                    {"error": f"Exception {err!s}", "status": "error"}
-                )
+                track_updater.update({"error": f"Exception {err!s}", "status": "error"})
                 update_result.update({"error": f"Exception {err!s}"})
                 raise
-            else:
-                update_result["updaters"][updater_name].update({"status": "done"})
 
             finally:
                 request_on_deadline.reset(token_on_deadline)
@@ -1198,26 +1222,23 @@ class Envoy:
             result = f"{worker}, done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, result: {self._request_continue_result}"
             previous_done_at = done_at
             time_info = f", max_delay {self._request_max_delay}"
-            update_result["updaters"][updater_name].update(
-                {"log": f"{result}{time_info}"}
-            )
+            track_updater.update({"log": f"{result}{time_info}"})
 
-            if self._request_continue_update:
+            if continue_request:
                 # if we're here no error or a timeout in continue_update mode
                 # check if deadline passed on this
                 time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {timed_out_count}"
                 _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
-                update_result["updaters"][updater_name].update(
-                    {"log": f"{result}{time_info}"}
-                )
-                # exit updating if time runs out but keep data
+                track_updater.update({"log": f"{result}{time_info}"})
+                # exit updating if time runs out
                 if time_left <= 0:
                     break
 
-        # if all updaters done timed, out raise
+        # we don't get here if timeout or other error occurred if continue_update is not enabled
         update_result.update({"coverage": self._request_continue_result})
-        if self._request_continue_update and timed_out_count:
-            _LOGGER.info("Timeouts during update: %s", timed_out_count)
+
+        # if all tried updaters timed-out raise, do not raise if only some where
+        # timed-out or not done because update ran out of time.
         if updater_count and timed_out_count == updaters_done:
             _msg = (
                 f"Timeout for all tried updaters ({timed_out_count} of {updater_count})"
@@ -1225,19 +1246,25 @@ class Envoy:
             update_result.update({"error": _msg})
             raise EnvoyCommunicationError(_msg)
 
-        # for non continue_update report success if all updaters did not have error
-        # for continue_update report success if at least 1 updaters did not have error, coverage will signal amount
-        success = (
-            (self._request_continue_result > 0)
-            if self._request_continue_update
-            else (self._request_continue_result == 100)
-        )
+        # Report success if all updaters did not have error
+        # for non continue_update mode partial success does not apply, update raised already
+        # for continue_update report partial success if at least 1 updaters did not have error, coverage will signal amount
+        success = self._request_continue_result == 100
+        partial = 0 < self._request_continue_result < 100
+
+        # backward compatible, no updaters was never raised and updated data
         if not updater_count:
             update_result.update({"error": "No updaters registered"})
 
         self._validate_update(data)
-        update_result.update({"success": success})
+        update_result.update({"success": success, "partial": partial})
         self.data = data
+
+        # signal partial update as error with update details
+        # data has been updated as requested by continue_update mode being on
+        if not success and partial:
+            raise EnvoyPartialUpdate(deepcopy(self.last_update_result))
+
         return data
 
     @property
@@ -1246,9 +1273,12 @@ class Envoy:
         Return status of last :py:meth:`~pyenphase.Envoy.update` call.
         If update() raised on a call, use the raised error as primary
         result indicator.
-        Returns a dict with status and proceedings of the update. Keys:
+
+        Returns a dict with status and proceedings of the last update
+        call. Keys are:
 
         - success : bool True if no issues
+        - partial : bool True if partial data was collected
         - started : start time of update
         - continue_update : bool, True if continue_update was enabled
         - coverage : int, percentage of updaters that was successful
@@ -1256,15 +1286,13 @@ class Envoy:
         - updaters : dict with status description of each update keyed by updater name
         - settings : dict with retry settings as reported by :py:meth:`~pyenphase.Envoy.set_retry_policy`
 
-        Success indicates if all updaters had success when not in continue_update
-        mode, or if at least 1 updater retrieved data and no other error occurred
-        when in continue_update mode.
+        Success indicates if all updaters had success. When success is
+        False, partial True indicates at least 1 updater retrieved data and
+        no other error occurred. Missing data is reported as `None` or `{}`
+        in :py:class:`~pyenphase.EnvoyData`.
 
         Coverage reports percentage of updaters that where successful. Any value
-        below 100 signals that not all data was retrieved in time and missing
-        data is reported as `None` or `{}` in :py:class:`~pyenphase.EnvoyData`.
-        When in continue_update mode with success, a value below 100 signals some
-        data may be `None` or `{}`.
+        below 100 signals that not all data was retrieved.
 
         Updaters is a dict with a descriptive result keyed by each updater called,
         see below example. It is also logged in debug mode. Each entry is a dict:

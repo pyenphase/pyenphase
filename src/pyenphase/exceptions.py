@@ -1,6 +1,7 @@
 """Enphase Envoy exceptions."""
 
 import json
+from typing import Any
 
 import aiohttp
 
@@ -133,6 +134,26 @@ class EnvoyPoorDataQuality(EnvoyError):
     """
 
     def __init__(self, status: str) -> None:
+        self.status = status
+
+
+class EnvoyPartialUpdate(EnvoyError):
+    """
+    Exception raised when update returns partial data.
+
+    - when continue_update mode is enabled
+    - and timeouterror occurred for one or more updaters
+    - or total allowed time was exceeded and not all data was collected in time
+
+    Data has been updated, but data records may contain None or {} for failed data.
+
+    Error information contains :py:meth:`~pyenphase.envoy.Envoy.last_update_result`
+    data.
+
+    :param update_status: Last update result
+    """
+
+    def __init__(self, status: dict[str, Any]) -> None:
         self.status = status
 
 
