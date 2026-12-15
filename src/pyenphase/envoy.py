@@ -1177,9 +1177,7 @@ class Envoy:
 
                 updaters_done += 1
                 worker = f"{updaters_done} of {updater_count}"
-                track_updater.update(
-                    {updater_name: {"log": f"{worker}", "status": "started"}}
-                )
+                track_updater.update({"log": f"{worker}", "status": "started"})
 
                 await updater.update(data)
                 track_updater.update({"status": "done"})
