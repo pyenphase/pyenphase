@@ -1098,7 +1098,8 @@ class Envoy:
         No TimeoutError is raised, unless all endpoints timed out. Instead
         EnvoyPartialUpdate is raised. Data for endpoints that timed out will be
         `None` or `{}`, your application must be able to handle that. Make sure
-        the catch EnvoyPartialUpdate before EnvoyError.
+        the catch EnvoyPartialUpdate before its parent classes EnvoyCommunicationError
+        and EnvoyError.
 
         .. code-block:: python
 
@@ -1106,8 +1107,8 @@ class Envoy:
             try:
                 data = await envoy.update()
             except EnvoyPartialUpdate as err:
-                # catch EnvoyPartialUpdate before EnvoyError
-                update_status = err.args[0]
+                # catch EnvoyPartialUpdate first
+                update_status = err.args[1]
                 partial_data = envoy.data
                 partial_update = True
             except EnvoyCommunicationError:
@@ -1119,6 +1120,15 @@ class Envoy:
             if partial_update:
                 # evaluate if partial data can be used
                 # app must handle None and {} data
+                print(f"Success: {update_status.get('success')}")
+                print(f"Partial: {update_status.get('partial')}")
+                print(f"Partial error: {update_status.get('error')}")
+                print(f"Partial coverage: {update_status['coverage']}")
+
+                for updater, status in update_status["updaters"].items():
+                    print(f"{updater} status: {status['status']}")
+                    print(f"{updater} log: {status['log']}")
+                    print(f"{updater} error: {status.get('error')}")
                 data = partial_data
 
 
@@ -1277,7 +1287,10 @@ class Envoy:
         # signal partial update as error with update details
         # data has been updated as requested by continue_update mode being on
         if not success and partial:
-            raise EnvoyPartialUpdate(deepcopy(self.last_update_result))
+            raise EnvoyPartialUpdate(
+                "Partial update, not all data was updated.",
+                deepcopy(self.last_update_result),
+            )
 
         return data
 

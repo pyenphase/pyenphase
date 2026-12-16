@@ -137,7 +137,7 @@ class EnvoyPoorDataQuality(EnvoyError):
         self.status = status
 
 
-class EnvoyPartialUpdate(EnvoyError):
+class EnvoyPartialUpdate(EnvoyCommunicationError):
     """
     Exception raised when update returns partial data.
 
@@ -145,7 +145,8 @@ class EnvoyPartialUpdate(EnvoyError):
     - and timeouterror occurred for one or more updaters
     - or total allowed time was exceeded and not all data was collected in time
 
-    Data has been updated, but data records may contain None or {} for failed data.
+    Envoy.data has been updated, but data records may contain None, {} or an
+    inconsistent updater data set for failed updaters.
 
     Error information contains :py:meth:`~pyenphase.envoy.Envoy.last_update_result`
     data.
@@ -153,8 +154,9 @@ class EnvoyPartialUpdate(EnvoyError):
     :param update_status: Last update result
     """
 
-    def __init__(self, status: dict[str, Any]) -> None:
+    def __init__(self, status: str, result: dict[str, Any]) -> None:
         self.status = status
+        self.result = result
 
 
 ENDPOINT_PROBE_EXCEPTIONS = (

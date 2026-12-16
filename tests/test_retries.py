@@ -25,6 +25,7 @@ from pyenphase.exceptions import (
     EnvoyAuthenticationRequired,
     EnvoyClientClosedError,
     EnvoyCommunicationError,
+    EnvoyError,
     EnvoyFirmwareCheckError,
     EnvoyFirmwareFatalCheckError,
     EnvoyHTTPStatusError,
@@ -834,7 +835,7 @@ async def test_retry_policy_with_continue_update(
     try:
         data = await envoy.update()
     except EnvoyPartialUpdate as err:
-        update_result = err.args[0]
+        update_result = err.args[1]
 
     assert update_result == envoy.last_update_result
 
@@ -860,6 +861,17 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["continue_update"]
 
     previous_data = deepcopy(data)
+
+    # verify EnvoyPartialUpdate update is caught by base classes
+    with pytest.raises(
+        EnvoyCommunicationError, match=r"Partial update, not all data was updated\."
+    ):
+        await envoy.update()
+
+    with (
+        pytest.raises(EnvoyError),
+    ):
+        await envoy.update()
 
     # test one endpoint with other retried error with
     # continue update enabled. This should raise
@@ -979,7 +991,7 @@ async def test_retry_policy_with_continue_update(
         try:
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
-            update_result = err.args[0]
+            update_result = err.args[1]
 
     assert update_result == envoy.last_update_result
     assert data == previous_data
@@ -1024,7 +1036,7 @@ async def test_retry_policy_with_continue_update(
         try:
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
-            update_result = err.args[0]
+            update_result = err.args[1]
 
     assert update_result == envoy.last_update_result
     assert data == previous_data
@@ -1115,7 +1127,9 @@ async def test_retry_policy_with_continue_update(
         patch("time.monotonic", side_effect=itertools.count(start=100, step=0.2)),
         patch("pyenphase.envoy.stop_after_delay", new=interceptor.patched_after),
         patch("pyenphase.envoy.stop_before_delay", new=interceptor.patched_before),
-        pytest.raises(EnvoyPartialUpdate),
+        pytest.raises(
+            EnvoyPartialUpdate, match=r"Partial update, not all data was updated\."
+        ),
     ):
         data = await envoy.update()
 
@@ -1139,7 +1153,9 @@ async def test_retry_policy_with_continue_update(
         patch("time.monotonic", side_effect=itertools.count(start=100, step=0.2)),
         patch("pyenphase.envoy.stop_after_delay", new=interceptor.patched_after),
         patch("pyenphase.envoy.stop_before_delay", new=interceptor.patched_before),
-        pytest.raises(EnvoyPartialUpdate),
+        pytest.raises(
+            EnvoyPartialUpdate, match=r"Partial update, not all data was updated\."
+        ),
     ):
         data = await envoy.update()
 
