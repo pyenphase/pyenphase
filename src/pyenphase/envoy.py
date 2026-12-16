@@ -1198,13 +1198,13 @@ class Envoy:
         )
 
         for updater in self._updaters:
+            token_on_deadline = request_on_deadline.set(continue_request)
+            token_deadline = request_deadline.set(dead_line)
+
             try:
                 track_updater = update_result["updaters"][
                     updater_name := type(updater).__name__
                 ]
-
-                token_on_deadline = request_on_deadline.set(continue_request)
-                token_deadline = request_deadline.set(dead_line)
 
                 updaters_done += 1
                 worker = f"{updaters_done} of {updater_count}"
