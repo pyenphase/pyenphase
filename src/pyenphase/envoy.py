@@ -1169,8 +1169,15 @@ class Envoy:
         # so we cache the 200 responses for each update
         # cycle to not make duplicate requests
         self._endpoint_cache.clear()
+
+        # if probe never ran or failed fincing anything retry
         if not self._supported_features:
-            await self.probe()
+            try:
+                await self.probe()
+            except Exception as err:
+                # only to register probe error in last result
+                update_result.update({"error": f"Probe Exception {err!s}"})
+                raise
 
         data = EnvoyData()
 

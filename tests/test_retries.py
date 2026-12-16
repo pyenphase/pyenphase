@@ -763,6 +763,34 @@ async def test_retry_policy_with_continue_update(
     await envoy.setup()
     await envoy.authenticate("username", "password")
     data = None
+
+    # test update with probe that fails
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"https://127.0.0.1{URL_PRODUCTION_JSON}",
+        exception=TimeoutError("Test Probe timeoutexception"),
+        repeat=True,
+    )
+    with pytest.raises(
+        TimeoutError,
+        match="Test Probe timeoutexception",
+    ):
+        data = await envoy.update()
+
+    assert (
+        envoy.last_update_result["error"]
+        == "Probe Exception Test Probe timeoutexception"
+    )
+    assert not envoy.last_update_result["success"]
+    assert not envoy.last_update_result["partial"]
+    assert envoy.last_update_result["coverage"] == 0
+
+    # reset all mocks back to fixture
+    mock_aioresponse.clear()
+    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    await envoy.probe()
+
     data = await envoy.update()
 
     assert envoy.last_update_result["coverage"] == 100
@@ -972,6 +1000,7 @@ async def test_retry_policy_with_continue_update(
     # reset all mocks back to fixture
     mock_aioresponse.clear()
     await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    await envoy.probe()
 
     # set policy to let update continue with next updater
     # test single endpoint exceeding overall time
