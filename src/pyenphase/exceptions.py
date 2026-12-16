@@ -148,10 +148,11 @@ class EnvoyPartialUpdate(EnvoyCommunicationError):
     Envoy.data has been updated, but data records may contain None, {} or an
     inconsistent updater data set for failed updaters.
 
-    Error information contains :py:meth:`~pyenphase.envoy.Envoy.last_update_result`
+    Error information contains :py:meth:`~pyenphase.Envoy.last_update_result`
     data.
 
-    :param update_status: Last update result
+    :param status: Error status description
+    :param result: Last update result from :py:meth:`~pyenphase.Envoy.last_update_result`
     """
 
     def __init__(self, status: str, result: dict[str, Any]) -> None:
