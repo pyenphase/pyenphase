@@ -1062,9 +1062,6 @@ class Envoy:
         self._update_result = update_result
         self._request_continue_result = 0
 
-        continue_request = self._request_continue_update
-        dead_line: int | float = self._request_max_delay
-
         # Some of the updaters user the same endpoint
         # so we cache the 200 responses for each update
         # cycle to not make duplicate requests
@@ -1081,14 +1078,13 @@ class Envoy:
 
         data = EnvoyData()
 
-        updater_count = len(self._updaters)
+        previous_done_at = (update_start := time.monotonic())
+        dead_line: int | float = self._request_max_delay + update_start
+        continue_request = self._request_continue_update
         timed_out_count: int = 0
-        updaters_done = 0
-        worker = f"{updaters_done} of {updater_count}"
-
-        update_start = time.monotonic()
-        previous_done_at = update_start
-        dead_line += update_start
+        updaters_counts = (
+            f"{(updater_count := len(self._updaters))} of {(updaters_done := 0)}"
+        )
 
         update_result["updaters"].update(
             {
@@ -1101,54 +1097,56 @@ class Envoy:
             token_on_deadline = request_on_deadline.set(continue_request)
             token_deadline = request_deadline.set(dead_line)
 
+            track_updater = update_result["updaters"][
+                updater_name := type(updater).__name__
+            ]
+
+            updaters_done += 1
+            updaters_counts = f"{updaters_done} of {updater_count}"
+            track_updater.update({"log": f"{updaters_counts}", "status": "started"})
+
             try:
-                track_updater = update_result["updaters"][
-                    updater_name := type(updater).__name__
-                ]
-
-                updaters_done += 1
-                worker = f"{updaters_done} of {updater_count}"
-                track_updater.update({"log": f"{worker}", "status": "started"})
-
                 await updater.update(data)
                 track_updater.update({"status": "done"})
 
             except TimeoutError as err:
                 # make sure to catch timeout before clienterror
                 timed_out_count += 1
-                track_updater.update({"status": "timeout", "error": f"Timeout {err!s}"})
+                track_updater.update(
+                    {"status": "timeout", "error": (_msg := f"Timeout {err!s}")}
+                )
 
                 if not continue_request:
-                    update_result.update({"error": f"Timeout {err!s}"})
-                    raise EnvoyCommunicationError(f"Timeout {err!s}") from err
-
-                worker = f"{updaters_done} of {updater_count}"
+                    update_result.update({"error": _msg})
+                    raise EnvoyCommunicationError(_msg) from err
 
             except aiohttp.ClientError as err:
                 track_updater.update(
-                    {"error": f"aiohttp ClientError {err!s}", "status": "error"}
+                    {
+                        "error": (_msg := f"aiohttp ClientError {err!s}"),
+                        "status": "error",
+                    }
                 )
-                update_result.update({"error": f"aiohttp ClientError {err!s}"})
-                raise EnvoyCommunicationError(f"aiohttp ClientError {err!s}") from err
+                update_result.update({"error": _msg})
+                raise EnvoyCommunicationError(_msg) from err
 
             except Exception as err:
                 # only to register error in last result
-                track_updater.update({"error": f"Exception {err!s}", "status": "error"})
-                update_result.update({"error": f"Exception {err!s}"})
+                update_result.update({"error": (_msg := f"Exception {err!s}")})
+                track_updater.update({"error": _msg, "status": "error"})
                 raise
 
             finally:
                 request_on_deadline.reset(token_on_deadline)
                 request_deadline.reset(token_deadline)
 
-            done_at = time.monotonic()
-            time_left = dead_line - done_at
+            time_left = dead_line - (done_at := time.monotonic())
             self._request_continue_result = int(
                 round(100 * (updaters_done - timed_out_count) / updater_count, 0)
             )
             update_result.update({"coverage": self._request_continue_result})
 
-            result = f"{worker}, done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, result: {self._request_continue_result}"
+            result = f"{updaters_counts}, done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, result: {self._request_continue_result}"
             previous_done_at = done_at
             time_info = f", max_delay {self._request_max_delay}"
             track_updater.update({"log": f"{result}{time_info}"})
