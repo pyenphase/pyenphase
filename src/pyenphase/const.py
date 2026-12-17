@@ -306,4 +306,4 @@ class RetryElements(enum.StrEnum):
     WAIT_MULTIPLIER = "wait_multiplier"  #: wait multiplier value
     CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
     TIMEOUT = "timeout"  #: timeout in effect
-    STOP_BEFORE = "stop_before"  #: stop_ebfore is active
+    STOP_BEFORE = "stop_before"  #: stop_before is active
