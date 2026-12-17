@@ -1095,10 +1095,8 @@ class Envoy:
         update_on_deadline = self._update_on_deadline
         dead_line: int | float = self._request_max_delay + update_start
         timed_out_count: int = 0
-        updaters_counts = (
-            f"{(updater_count := len(self._updaters))} of {(updaters_done := 0)}"
-        )
-
+        updaters_done = 0
+        updater_count = len(self._updaters)
         update_result["updaters"].update(
             {
                 type(updater).__name__: {"status": "not-started", "log": "not-started"}
