@@ -541,6 +541,26 @@ class Envoy:
 
         Call without parameters to obtain current retry settings.
 
+        .. code-block:: python
+
+            print (envoy.set_retry_policy)
+
+            {
+                'timeout': ClientTimeout(
+                    total=45.0,
+                    connect=10.0,
+                    sock_read=45.0,
+                    sock_connect=None,
+                    ceil_threshold=5
+                ),
+                'max_attempts': 6,
+                'max_delay': 150,
+                'wait_multiplier': 2,
+                'stop_before': False,
+                'continue_update': False,
+                'update_on_deadline': False
+            }
+
         :param timeout: aiohttp ClientTimeout to use. Optional, if not specified
             , setting is not changed. Default setting for each instantiated Envoy
             is 10 sec connection and 45 sec read timeouts

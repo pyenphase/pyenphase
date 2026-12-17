@@ -36,14 +36,14 @@ and can be set with the `wait_multiplier` parameter of {py:meth}`~pyenphase.Envo
 
 ### Max_attempts
 
-This specifies the maximum amount of retries that can be done. Default value is {py:attr}`~pyenphase.const.DEFAULT_MAX_REQUEST_ATTEMPTS`. The value can be changed using the `max_attempts` parameter of {py:meth}`~pyenphase.Envoy.set_retry_policy`.
+This specifies the maximum attempts that can be done. Default value is {py:attr}`~pyenphase.const.DEFAULT_MAX_REQUEST_ATTEMPTS`. The value can be changed using the `max_attempts` parameter of {py:meth}`~pyenphase.Envoy.set_retry_policy`.
 
 ```{literalinclude} ../src/pyenphase/const.py
 :start-at: DEFAULT_MAX_REQUEST_ATTEMPTS
 :end-at: DEFAULT_MAX_REQUEST_ATTEMPTS
 ```
 
-The threshold check compares the number of retries done with max_attempts value. If max_attempts is reached, retrying is aborted and the cause error is reraised.
+The threshold check compares the number of attempts done with max_attempts value. If max_attempts is reached, retrying is aborted and the cause error is reraised.
 
 (max_delay_doc)=
 
@@ -109,9 +109,9 @@ Optionally, {py:meth}`~pyenphase.Envoy.update` can be used in a `continue_update
 
 This may lead to elongated execution time for the {py:meth}`~pyenphase.Envoy.update` call. Each data request issued by the updaters may take up to `max_delay + 5 + Timeout` seconds worst case, if not constrained by the [retry attempts](#max_attempts) setting. If only 1 endpoints fails it is comparable to the default mode, but if multiple endpoints time out, the overall time needed may be significant.
 
-To constrain the overall time needed to a maximum when in `continue_update` mode the `limit_update_to_delay` flag can be used. The flag is only effective in `continue_update` mode and can be set using the `limit_update_to_delay` parameter of {py:meth}`~pyenphase.Envoy.set_retry_policy`. With the flag enabled, {py:meth}`~pyenphase.Envoy.update` will continue with a next updater if one times out. But only as long as the elapsed time since the start of the {py:meth}`~pyenphase.Envoy.update` call and the moment at which a next updater or updater request is started does not exceed [max_delay](#max_delay) seconds. See [Wait time](#wait-time) for details hwo random waits can be controlled.
+To constrain the overall time needed to a maximum when in `continue_update` mode the `limit_update_to_delay` flag can be used. The flag is only effective in `continue_update` mode and can be set using the `limit_update_to_delay` parameter of {py:meth}`~pyenphase.Envoy.set_retry_policy`. With the flag enabled, {py:meth}`~pyenphase.Envoy.update` will continue with a next updater if one times out. But only as long as the elapsed time since the start of the {py:meth}`~pyenphase.Envoy.update` call and the moment at which a next updater or updater request is started does not exceed [max_delay](#max_delay) seconds. See [Wait time](#wait-time) for details how random waits can be controlled.
 
-In `continue_update` mode, with or witouth the `limit_update_to_delay` flag enabled, no {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` is raised for time outs, unless all endpoints timed out. Instead, {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` is raised if one or more updaters timed out. Make sure the catch {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` before its parent classes {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` and {py:class}`~pyenphase.exceptions.EnvoyError`. When raised, no data is returned for the call result, but internal Envoy.data is updated. {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate``.result` contains the last update result from {py:meth}`~pyenphase.Envoy.last_update_result`.
+In `continue_update` mode, with or without the `limit_update_to_delay` flag enabled, no {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` is raised for time outs, unless all endpoints timed out. Instead, {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` is raised if one or more updaters timed out. Make sure to catch {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` before its parent classes {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` and {py:class}`~pyenphase.exceptions.EnvoyError`. When raised, no data is returned for the call result, but internal Envoy.data is updated. {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate.result` contains the last update result from {py:meth}`~pyenphase.Envoy.last_update_result`.
 
 Using this mode with a lower number of retry attempts will let the {py:meth}`~pyenphase.Envoy.update` method continue getting other endpoints in case of timeouts. This may result in overall successful data retrieval, but will have `None` or `{}` or inconsistent data for the endpoints that timed-out, the application must be able to handle this.
 
