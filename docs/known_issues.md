@@ -12,7 +12,7 @@ Firmware release notes are available from the [Enphase installers resources webp
 
 Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version. Some endpoints may reply, others timeout.
 
-Pyenphase uses retries when a request fails. See the [retry policies](./usage_retry_policy.md#retry-policies) documentation how these are used, can be set and options to consider.
+Pyenphase uses retries when a request fails. Tuning the retry settings may help to overcome the issue. See the [retry policies](./usage_retry_policy.md#retry-policies) documentation how retry settings are used, can be set and options to consider.
 
 If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
 

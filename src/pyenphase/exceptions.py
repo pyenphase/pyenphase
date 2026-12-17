@@ -158,6 +158,7 @@ class EnvoyPartialUpdate(EnvoyCommunicationError):
     def __init__(self, status: str, result: dict[str, Any]) -> None:
         self.status = status
         self.result = result
+        super().__init__(status)
 
 
 ENDPOINT_PROBE_EXCEPTIONS = (

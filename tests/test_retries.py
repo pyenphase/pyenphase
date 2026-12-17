@@ -863,7 +863,7 @@ async def test_retry_policy_with_continue_update(
     try:
         data = await envoy.update()
     except EnvoyPartialUpdate as err:
-        update_result = err.args[1]
+        update_result = err.result
 
     assert update_result == envoy.last_update_result
 
@@ -1020,7 +1020,7 @@ async def test_retry_policy_with_continue_update(
         try:
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
-            update_result = err.args[1]
+            update_result = err.result
 
     assert update_result == envoy.last_update_result
     assert data == previous_data
@@ -1065,7 +1065,7 @@ async def test_retry_policy_with_continue_update(
         try:
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
-            update_result = err.args[1]
+            update_result = err.result
 
     assert update_result == envoy.last_update_result
     assert data == previous_data
