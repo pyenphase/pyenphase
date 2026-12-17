@@ -793,6 +793,9 @@ async def test_retry_policy_with_continue_update(
 
     data = await envoy.update()
 
+    print(f"\n{envoy.last_update_result}")
+    print(f"\n{envoy.last_request_statistics}")
+
     assert envoy.last_update_result["coverage"] == 100
     assert envoy.last_update_result["success"]
     assert not envoy.last_update_result["continue_update"]

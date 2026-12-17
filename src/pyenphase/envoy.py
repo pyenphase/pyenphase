@@ -593,11 +593,12 @@ class Envoy:
         if limit_update_to_delay is not None:
             self._update_on_deadline = limit_update_to_delay
         _LOGGER.debug(
-            "Request retries set to timeout: %s, max_attempts: timeout %s, max_time: %s, wait multiplier: %s, continue_update: %s, limit_update_to_delay: %s",
+            "Request retries set to timeout: %s, max_attempts: %s, max_delay: %s, wait_multiplier: %s, stop_before %s,  continue_update: %s, limit_update_to_delay: %s",
             self._timeout,
             self._request_max_attempts,
             self._request_max_delay,
             self._request_wait_multiplier,
+            self._request_stop_before,
             self._request_continue_update,
             self._update_on_deadline,
         )
