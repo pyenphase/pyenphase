@@ -301,9 +301,10 @@ class EnvoyOptions(enum.IntFlag):
 class RetryElements(enum.StrEnum):
     """Dict keys for retry policy result."""
 
+    TIMEOUT = "timeout"  #: timeout in effect
     MAX_ATTEMPTS = "max_attempts"  #: maximum attempts for a retry
     MAX_DELAY = "max_delay"  #: maximum elapsed time for retrying
     WAIT_MULTIPLIER = "wait_multiplier"  #: wait multiplier value
-    CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
-    TIMEOUT = "timeout"  #: timeout in effect
     STOP_BEFORE = "stop_before"  #: stop_before is active
+    CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
+    UPDATE_ON_DEADLINE = "update_on_deadline"  #: Use max_delay as overall time limit for :py:meth:`pyenphase.Envoy.update` call if continue_update is on

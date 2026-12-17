@@ -840,17 +840,20 @@ async def test_retry_policy_with_continue_update(
     previous_data = deepcopy(data)
 
     # set policy to let update continue on timeout
-    # with next updater if overall time is not exceeded
+    # with next updater
     # results in skipping /production data
     # note that in this test time does not move on purpose
     # we want to test continuation before time is elapsed
     # and get partial update error
-    result = envoy.set_retry_policy(continue_update=True, timeout=15.0)
+    result = envoy.set_retry_policy(
+        continue_update=True, timeout=15.0, limit_update_to_delay=False
+    )
     assert result[RetryElements.TIMEOUT] == 15.0
-    assert result[RetryElements.CONTINUE_UPDATE]
     assert result[RetryElements.MAX_ATTEMPTS] == DEFAULT_MAX_REQUEST_ATTEMPTS
     assert result[RetryElements.MAX_DELAY] == DEFAULT_MAX_REQUEST_DELAY
     assert not result[RetryElements.STOP_BEFORE]
+    assert result[RetryElements.CONTINUE_UPDATE]
+    assert not result[RetryElements.UPDATE_ON_DEADLINE]
 
     override_mock(
         mock_aioresponse,
@@ -882,7 +885,7 @@ async def test_retry_policy_with_continue_update(
     assert data.inverters
 
     stats = envoy.last_request_statistics
-    assert stats["on_deadline"]
+    assert not stats["on_deadline"]
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 75
@@ -925,7 +928,7 @@ async def test_retry_policy_with_continue_update(
     assert "attempt_number" in stats
     assert stats["attempt_number"] == 6
     assert stats["endpoint"] == URL_PRODUCTION_JSON
-    assert stats["on_deadline"]
+    assert not stats["on_deadline"]
 
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
@@ -955,7 +958,7 @@ async def test_retry_policy_with_continue_update(
     assert "attempt_number" in stats
     assert stats["attempt_number"] == 1
     assert stats["endpoint"] == URL_PRODUCTION_JSON
-    assert stats["on_deadline"]
+    assert not stats["on_deadline"]
 
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
@@ -1012,6 +1015,7 @@ async def test_retry_policy_with_continue_update(
         timeout=16.0,
         max_attempts=1,
         wait_multiplier=0,
+        limit_update_to_delay=False,
     )
 
     # test with moving time to exceed max_delay in production updater
@@ -1039,7 +1043,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 25
 
     stats = envoy.last_request_statistics
-    assert stats["on_deadline"]
+    assert not stats["on_deadline"]
 
     previous_data = deepcopy(data)
 
@@ -1092,6 +1096,7 @@ async def test_retry_policy_with_continue_update(
         timeout=14.1,
         max_attempts=1,
         wait_multiplier=0,
+        limit_update_to_delay=True,
     )
 
     update_result = {}
@@ -1110,6 +1115,8 @@ async def test_retry_policy_with_continue_update(
     assert (
         envoy.last_update_result["error"] == "Timeout for all tried updaters (1 of 4)"
     )
+    stats = envoy.last_request_statistics
+    assert stats["on_deadline"]
 
     previous_data = deepcopy(data)
 
@@ -1139,6 +1146,8 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["updaters"] == {}
     assert envoy.last_update_result["settings"] == envoy.set_retry_policy()
     assert envoy.last_update_result["error"] == "No updaters registered"
+    stats = envoy.last_request_statistics
+    assert stats["on_deadline"]
 
     # test stop_after_delay is used
     envoy.set_retry_policy(
