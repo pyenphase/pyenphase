@@ -3,7 +3,6 @@
 import itertools
 import logging
 import re
-from copy import deepcopy
 from typing import Any
 from unittest.mock import patch
 
@@ -762,7 +761,11 @@ async def test_retry_policy_with_continue_update(
     envoy = Envoy("127.0.0.1", client=test_client_session)
     await envoy.setup()
     await envoy.authenticate("username", "password")
-    data = None
+
+    def _mark_raw(test: str) -> EnvoyData:
+        _ = EnvoyData()
+        _.raw.update({"test": test})
+        return _
 
     # test update with probe that fails
     override_mock(
@@ -790,7 +793,6 @@ async def test_retry_policy_with_continue_update(
     mock_aioresponse.clear()
     await prep_envoy(mock_aioresponse, "127.0.0.1", version)
     await envoy.probe()
-
     data = await envoy.update()
 
     print(f"\n{envoy.last_update_result}")
@@ -810,8 +812,6 @@ async def test_retry_policy_with_continue_update(
     stats = envoy.last_request_statistics
     assert not stats["on_deadline"]
 
-    previous_data = deepcopy(data)
-
     # default setting for continue_update will raise
     # timeout on single timeout with all retries used
     override_mock(
@@ -825,10 +825,15 @@ async def test_retry_policy_with_continue_update(
         EnvoyCommunicationError,
         match="Timeout Test production timeoutexception",
     ):
+        envoy.data = None
+        data = EnvoyData()
         data = await envoy.update()
 
-    assert envoy.data == previous_data
-    assert data == previous_data
+    # error ended update() before envoy.data was updated
+    # so envoy.data is unaltered. data was never updated
+    # as update() raised
+    assert envoy.data is None
+    assert data == EnvoyData()
 
     stats = envoy.last_request_statistics
     assert "attempt_number" in stats
@@ -840,17 +845,13 @@ async def test_retry_policy_with_continue_update(
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["continue_update"]
 
-    previous_data = deepcopy(data)
-
     # set policy to let update continue on timeout
     # with next updater
     # results in skipping /production data
     # note that in this test time does not move on purpose
     # we want to test continuation before time is elapsed
     # and get partial update error
-    result = envoy.set_retry_policy(
-        continue_update=True, timeout=15.0, limit_update_to_delay=False
-    )
+    result = envoy.set_retry_policy(continue_update=True, timeout=15.0)
     assert result[RetryElements.TIMEOUT] == 15.0
     assert result[RetryElements.MAX_ATTEMPTS] == DEFAULT_MAX_REQUEST_ATTEMPTS
     assert result[RetryElements.MAX_DELAY] == DEFAULT_MAX_REQUEST_DELAY
@@ -866,6 +867,8 @@ async def test_retry_policy_with_continue_update(
         repeat=True,
     )
     update_result = {}
+    envoy.data = previous_envoy_data = _mark_raw("Empty")
+    data = previous_data = _mark_raw("Blank")
     try:
         data = await envoy.update()
     except EnvoyPartialUpdate as err:
@@ -873,9 +876,13 @@ async def test_retry_policy_with_continue_update(
 
     assert update_result == envoy.last_update_result
 
-    assert envoy.data != previous_data
-    assert data != envoy.data
+    # update() continued till the end and production
+    # data is skipped. envoy.data is now changed
+    # and no longer same as previous data set
+    # as update() did raise and not update data
+    assert envoy.data != previous_envoy_data
     assert data == previous_data
+    assert data != envoy.data
 
     data = envoy.data
 
@@ -893,8 +900,6 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 75
     assert envoy.last_update_result["continue_update"]
-
-    previous_data = deepcopy(data)
 
     # verify EnvoyPartialUpdate update is caught by base classes
     with pytest.raises(
@@ -921,11 +926,14 @@ async def test_retry_policy_with_continue_update(
         EnvoyCommunicationError,
         match="aiohttp ClientError Test production clienterror",
     ):
+        envoy.data = previous_envoy_data = _mark_raw("Empty")
+        data = previous_data = _mark_raw("Blank")
         data = await envoy.update()
 
-    # data is previous data and no retries
+    # data is still previous data as update()
+    # raises before updating envoy.data
     assert data == previous_data
-    assert envoy.data == previous_data
+    assert envoy.data == previous_envoy_data
 
     stats = envoy.last_request_statistics
     assert "attempt_number" in stats
@@ -938,8 +946,6 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 25
     assert "error" in envoy.last_update_result
 
-    previous_data = deepcopy(data)
-
     # test one endpoint with other error with
     # continue update enabled. This should raise
     # and leave data unaltered
@@ -951,11 +957,14 @@ async def test_retry_policy_with_continue_update(
         repeat=True,
     )
     with pytest.raises(OSError):
+        envoy.data = previous_envoy_data = _mark_raw("Empty")
+        data = previous_data = _mark_raw("Blank")
         data = await envoy.update()
 
-    # data is previous data and no retries
+    # data is still previous data as update()
+    # raises before updating envoy.data
     assert data == previous_data
-    assert envoy.data == previous_data
+    assert envoy.data == previous_envoy_data
 
     stats = envoy.last_request_statistics
     assert "attempt_number" in stats
@@ -968,19 +977,19 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 25
     assert envoy.last_update_result["error"] == "Exception Test production OSError"
 
-    previous_data = deepcopy(data)
-
     # set policy to let update continue with next updater
-    # test all endpoint timing out within allowed time
-    # which should raise timeout and leave data unaltered
-    envoy.set_retry_policy(max_delay=5, continue_update=True)
+    # test all endpoint timing out which should
+    # raise communicationerror and leave data unaltered
+    envoy.set_retry_policy(
+        max_delay=5, continue_update=True, limit_update_to_delay=False
+    )
     mock_aioresponse.clear()
     mock_aioresponse.get(
         re.compile(r"https:\/\/127.0.0.1\/.+"),
         exception=aiohttp.SocketTimeoutError("Test production timeoutexception"),
         repeat=True,
     )
-    # be aware that now all endpoints are set to fail
+    # be aware that now all endpoints are set to timeout
     # for next test restore them using prep_envoy
 
     # timeout on all updaters will raise
@@ -988,11 +997,14 @@ async def test_retry_policy_with_continue_update(
         EnvoyCommunicationError,
         match="Timeout for all",
     ):
+        envoy.data = previous_envoy_data = _mark_raw("Empty")
+        data = previous_data = _mark_raw("Blank")
         data = await envoy.update()
 
-    # data is previous data
+    # data is still previous data as update()
+    # raises before updating envoy.data
     assert data == previous_data
-    assert envoy.data == previous_data
+    assert envoy.data == previous_envoy_data
 
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
@@ -1000,8 +1012,6 @@ async def test_retry_policy_with_continue_update(
     assert (
         envoy.last_update_result["error"] == "Timeout for all tried updaters (4 of 4)"
     )
-
-    previous_data = deepcopy(data)
 
     # reset all mocks back to fixture
     mock_aioresponse.clear()
@@ -1018,23 +1028,34 @@ async def test_retry_policy_with_continue_update(
         timeout=16.0,
         max_attempts=1,
         wait_multiplier=0,
-        limit_update_to_delay=False,
+        limit_update_to_delay=True,
+    )
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"https://127.0.0.1{URL_PRODUCTION_JSON}",
+        exception=TimeoutError("Test production timeoutexception"),
+        repeat=True,
     )
 
     # test with moving time to exceed max_delay in production updater
     update_result = {}
     with patch("time.monotonic", side_effect=itertools.count(start=100, step=0.8)):
         try:
+            envoy.data = previous_envoy_data = _mark_raw("Empty")
+            data = previous_data = _mark_raw("Blank")
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
             update_result = err.result
 
-    assert update_result == envoy.last_update_result
+    # data is not updated because of the raise
     assert data == previous_data
+    assert envoy.data != previous_envoy_data
     assert data != envoy.data
 
     data = envoy.data
 
+    assert update_result == envoy.last_update_result
     assert data.ctmeters != {}
     assert data.system_production is None
     assert data.system_consumption is None
@@ -1046,9 +1067,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 25
 
     stats = envoy.last_request_statistics
-    assert not stats["on_deadline"]
-
-    previous_data = deepcopy(data)
+    assert stats["on_deadline"]
 
     envoy.set_retry_policy(
         max_delay=10,
@@ -1056,29 +1075,29 @@ async def test_retry_policy_with_continue_update(
         timeout=14.0,
         max_attempts=1,
         wait_multiplier=0,
+        limit_update_to_delay=True,
     )
 
     # test with moving time and timeout in production updater
-    override_mock(
-        mock_aioresponse,
-        "get",
-        f"https://127.0.0.1{URL_PRODUCTION_JSON}",
-        exception=aiohttp.SocketTimeoutError("Test production timeoutexception"),
-        repeat=True,
-    )
-
     update_result = {}
     with patch("time.monotonic", side_effect=itertools.count(start=100, step=0.2)):
         try:
+            envoy.data = previous_envoy_data = _mark_raw("Empty")
+            data = previous_data = _mark_raw("Blank")
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
             update_result = err.result
 
-    assert update_result == envoy.last_update_result
+    # data is no longer previous data as update()
+    # raises after updating envoy.data
+    # but data is not updated because of the raise
     assert data == previous_data
+    assert envoy.data != previous_envoy_data
     assert data != envoy.data
 
     data = envoy.data
+
+    assert update_result == envoy.last_update_result
 
     # only production/consumption have missing data
     assert data.ctmeters != {}
@@ -1089,8 +1108,6 @@ async def test_retry_policy_with_continue_update(
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 75
-
-    previous_data = deepcopy(data)
 
     # configure test test first request find time already expired
     envoy.set_retry_policy(
@@ -1107,10 +1124,13 @@ async def test_retry_policy_with_continue_update(
         patch("time.monotonic", side_effect=itertools.count(start=100, step=5)),
         pytest.raises(EnvoyCommunicationError, match="Timeout for all"),
     ):
+        envoy.data = previous_envoy_data = _mark_raw("Empty")
+        data = previous_data = _mark_raw("Blank")
         data = await envoy.update()
 
     assert data == previous_data
-    assert data == envoy.data
+    assert envoy.data == previous_envoy_data
+    assert data != envoy.data
 
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
@@ -1121,27 +1141,26 @@ async def test_retry_policy_with_continue_update(
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]
 
-    previous_data = deepcopy(data)
-
     envoy.set_retry_policy(
         max_delay=3,
         continue_update=True,
         timeout=14.2,
         max_attempts=1,
         wait_multiplier=0,
+        limit_update_to_delay=True,
     )
     # test last update result returns no success if no updaters
     update_result = {}
     with (
         patch.object(envoy, "_updaters", []),
     ):
+        envoy.data = previous_envoy_data = _mark_raw("Empty")
+        data = previous_data = _mark_raw("Blank")
         data = await envoy.update()
 
     assert data != previous_data
+    assert envoy.data != previous_envoy_data
     assert data == envoy.data
-
-    empty = EnvoyData()
-    assert data == empty
 
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
@@ -1160,6 +1179,7 @@ async def test_retry_policy_with_continue_update(
         max_attempts=1,
         wait_multiplier=0,
         stop_before=False,
+        limit_update_to_delay=True,
     )
 
     # catch the retry methods
@@ -1186,6 +1206,7 @@ async def test_retry_policy_with_continue_update(
         max_attempts=3,
         wait_multiplier=0,
         stop_before=True,
+        limit_update_to_delay=True,
     )
 
     # catch the retry methods

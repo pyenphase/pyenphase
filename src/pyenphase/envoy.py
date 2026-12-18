@@ -1190,10 +1190,12 @@ class Envoy:
                 # if we're here no error or a timeout in continue_update mode
                 # check if deadline passed on this
                 time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {timed_out_count}"
+                if update_on_deadline:
+                    time_info = f", max_delay {self._request_max_delay}, timeouts {timed_out_count}"
                 _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
                 track_updater.update({"log": f"{result}{time_info}"})
-                # exit updating if time runs out
-                if time_left <= 0:
+                # exit updating if time runs out and on dead line
+                if update_on_deadline and time_left <= 0:
                     break
 
         # we don't get here if timeout or other error occurred if continue_update is not enabled
