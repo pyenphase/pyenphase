@@ -1132,11 +1132,18 @@ async def test_retry_policy_with_continue_update(
     assert envoy.data == previous_envoy_data
     assert data != envoy.data
 
+    print(f"\n{envoy.last_update_result}")
+    print(f"\n{envoy.last_request_statistics}")
+
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 0
     assert (
         envoy.last_update_result["error"] == "Timeout for all tried updaters (1 of 4)"
+    )
+    assert (
+        envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"]
+        == "deadline"
     )
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]

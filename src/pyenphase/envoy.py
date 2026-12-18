@@ -66,6 +66,7 @@ from .exceptions import (
     EnvoyAuthenticationRequired,
     EnvoyClientClosedError,
     EnvoyCommunicationError,
+    EnvoyDeadlineExceeded,
     EnvoyError,
     EnvoyFeatureNotAvailable,
     EnvoyHTTPStatusError,
@@ -463,6 +464,7 @@ class Envoy:
             was completed or HTTP status 401 or 404 is returned
         :raises aiohttp.ClientError: on communication errors once retries are exhausted
         :raises TimeoutError: on timeouts once retries are exhausted
+        :raises EnvoyDeadlineExceeded: if on dealine and dealine is exceed at start of request
         :raises EnvoyClientClosedError: when aiohttp client is closed
         :return: request response.
         """
@@ -492,7 +494,9 @@ class Envoy:
                 original_delay,
             )
             if max_delay <= 0.0:
-                raise TimeoutError(f"Timeout delay expired {max_delay}")
+                raise EnvoyDeadlineExceeded(
+                    f"Request max time expired at {max_delay} of {original_delay}"
+                )
 
         stop_policy: StopBaseT = (
             stop_after_delay(max_delay) | stop_after_attempt(max_attempts)
@@ -1144,11 +1148,24 @@ class Envoy:
                 await updater.update(data)
                 track_updater.update({"status": "done"})
 
-            except TimeoutError as err:
-                # make sure to catch timeout before clienterror
+            except EnvoyDeadlineExceeded as err:
+                # make sure to catch EnvoyDeadlineExceeded before timeouterror
                 timed_out_count += 1
                 track_updater.update(
-                    {"status": "timeout", "error": (_msg := f"Timeout {err!s}")}
+                    {
+                        "status": "deadline",
+                        "error": (_msg := f"Deadline passed {err!s}"),
+                    }
+                )
+
+            except TimeoutError as err:
+                # make sure to catch timeout before clienterror
+                _LOGGER.debug("Update timeouterror %s, %s", updater_name, err)
+
+                _LOGGER.debug("Update timeouterror %s, %s", updater_name, type(err))
+                timed_out_count += 1
+                track_updater.update(
+                    {"status": "Timeout", "error": (_msg := f"Timeout {err!s}")}
                 )
 
                 if not continue_request:
@@ -1272,15 +1289,16 @@ class Envoy:
             - 2 of 4:  number of processed updaters and total count of updaters
             - done after 0.5/1.0: time the update took and total time used
             - time left: 149.0 of 150: time left of overall time budget
-            - timeouts 0: number of timeout that occurred
+            - timeouts 0: number of timeout and deadlines that occurred
             - result: 50: coverage (see above) after this updater completed
             - not-started: updater was not processed, no further details
         - error: error description, only present if error occurred for the updater
         - status: result of processing:
             - done: made it to the end without issues
             - timeout: had timeout
+            - deadline: request on deadline passed it already at start
             - error: had an error
-            - not-started: was never executed because of prior timeout
+            - not-started: was never executed because of prior timeout or deadline
 
         :return: dict
         """

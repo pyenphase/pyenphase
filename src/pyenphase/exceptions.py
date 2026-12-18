@@ -161,6 +161,17 @@ class EnvoyPartialUpdate(EnvoyCommunicationError):
         super().__init__(status)
 
 
+class EnvoyDeadlineExceeded(TimeoutError):
+    """
+    Exception raised when request detects deadline for request is passed.
+
+    - when continue_update mode is enabled
+    - at the start of the request
+    - and current time is beyond deadline specified
+
+    """
+
+
 ENDPOINT_PROBE_EXCEPTIONS = (
     json.JSONDecodeError,
     aiohttp.ClientError,
