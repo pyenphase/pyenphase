@@ -145,6 +145,12 @@ class EnvoyUpdater:
         the envoy, map it to the internal data model and store the data.
         It should also store retrieved raw data in :any:`EnvoyData.raw`
 
+        The update method is expected to avoid an inconsistent data set caused
+        by request failures. It must first collect all endpoint data needed.
+        Each collected json data must be stored in envoy_data.raw when received.
+        Only when all data is collected, envoy_data fields other then `raw` can
+        be updated.
+
         .. code-block:: python
 
             async def update(self, envoy_data: EnvoyData) -> None:
