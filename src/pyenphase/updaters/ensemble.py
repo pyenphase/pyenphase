@@ -91,6 +91,21 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
                 URL_ENCHARGE_BATTERY
             )
             envoy_data.raw[URL_ENCHARGE_BATTERY] = encharge_power_data
+
+        if supported_features & SupportedFeatures.ENPOWER:
+            dry_contact_status_data: dict[str, Any] = await self._json_request(
+                URL_DRY_CONTACT_STATUS
+            )
+            envoy_data.raw[URL_DRY_CONTACT_STATUS] = dry_contact_status_data
+
+            dry_contact_settings_data: dict[str, Any] = await self._json_request(
+                URL_DRY_CONTACT_SETTINGS
+            )
+            envoy_data.raw[URL_DRY_CONTACT_SETTINGS] = dry_contact_settings_data
+
+        # All data collected, now process data to prevent inconsistent data on timeouts
+
+        if supported_features & SupportedFeatures.ENCHARGE:
             power: dict[str, Any] = {
                 device["serial_num"]: device
                 for device in encharge_power_data["devices:"]
@@ -121,15 +136,6 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
             envoy_data.enpower = EnvoyEnpower.from_api(enpower_data)
 
             # Update dry contact data
-            dry_contact_status_data: dict[str, Any] = await self._json_request(
-                URL_DRY_CONTACT_STATUS
-            )
-            envoy_data.raw[URL_DRY_CONTACT_STATUS] = dry_contact_status_data
-
-            dry_contact_settings_data: dict[str, Any] = await self._json_request(
-                URL_DRY_CONTACT_SETTINGS
-            )
-            envoy_data.raw[URL_DRY_CONTACT_SETTINGS] = dry_contact_settings_data
 
             envoy_data.dry_contact_status = {
                 relay["id"]: EnvoyDryContactStatus.from_api(relay)

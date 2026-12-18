@@ -10,11 +10,9 @@ Firmware release notes are available from the [Enphase installers resources webp
 
 ## Daily Outage at 11 PM
 
-Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version.
+Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version. Some endpoints may reply, others timeout.
 
-Pyenphase uses retries when a request fails. Default retry setup is no more than 240 seconds elapsed, or 6 attempts. Each try uses the timeout specified in {py:class}`pyenphase.Envoy` or a 45 seconds default. With the default timeout of 45 seconds, this results in maximum 6 attempts, 5 retries. Or up to 6 attempts if the failure occurs quicker.
-
-If this 11 PM outage still results in errors, consider using the {py:meth}`pyenphase.Envoy.set_retry_policy` method to set a more relaxed retry scheme around that time.
+Pyenphase uses retries when a request fails. Tuning the retry settings may help to overcome the issue. See the [retry policies](./usage_retry_policy.md#retry-policies) documentation how retry settings are used, can be set and options to consider.
 
 If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
 
