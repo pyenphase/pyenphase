@@ -1098,7 +1098,7 @@ class Envoy:
         self._update_result = update_result
         self._request_continue_result = 0
 
-        # Some of the updaters user the same endpoint
+        # Some of the updaters use the same endpoint
         # so we cache the 200 responses for each update
         # cycle to not make duplicate requests
         self._endpoint_cache.clear()
@@ -1118,9 +1118,11 @@ class Envoy:
         continue_request = self._request_continue_update
         update_on_deadline = self._update_on_deadline
         dead_line: int | float = self._request_max_delay + update_start
-        timed_out_count: int = 0
-        updaters_done = 0
-        updater_count = len(self._updaters)
+        dead_lined: str = ""
+        updaters_count = len(self._updaters)
+        updaters_started = 0
+        updaters_successful = 0
+        updaters_timed_out = 0
         update_result["updaters"].update(
             {
                 type(updater).__name__: {"status": "not-started", "log": "not-started"}
@@ -1135,22 +1137,22 @@ class Envoy:
             token_deadline = request_deadline.set(
                 dead_line if (continue_request and update_on_deadline) else 0
             )
-
             track_updater = update_result["updaters"][
                 updater_name := type(updater).__name__
             ]
 
-            updaters_done += 1
-            updaters_counts = f"{updaters_done} of {updater_count}"
-            track_updater.update({"log": f"{updaters_counts}", "status": "started"})
+            updaters_started += 1
+            updaters_count_log = f"{updaters_started} of {updaters_count}"
+            track_updater.update({"log": f"{updaters_count_log}", "status": "started"})
 
             try:
                 await updater.update(data)
                 track_updater.update({"status": "done"})
+                updaters_successful += 1
 
             except EnvoyDeadlineExceeded as err:
                 # make sure to catch EnvoyDeadlineExceeded before timeouterror
-                timed_out_count += 1
+                updaters_timed_out += 1
                 track_updater.update(
                     {
                         "status": "deadline",
@@ -1160,7 +1162,7 @@ class Envoy:
 
             except TimeoutError as err:
                 # make sure to catch timeout before clienterror
-                timed_out_count += 1
+                updaters_timed_out += 1
                 track_updater.update(
                     {"status": "timeout", "error": (_msg := f"Timeout {err!s}")}
                 )
@@ -1191,11 +1193,11 @@ class Envoy:
 
             time_left = dead_line - (done_at := time.monotonic())
             self._request_continue_result = int(
-                round(100 * (updaters_done - timed_out_count) / updater_count, 0)
+                round(100 * (updaters_successful) / updaters_count, 0)
             )
             update_result.update({"coverage": self._request_continue_result})
 
-            result = f"{updaters_counts}, done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, result: {self._request_continue_result}"
+            result = f"{updaters_count_log}, done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, result: {self._request_continue_result}"
             previous_done_at = done_at
             time_info = f", max_delay {self._request_max_delay}"
             track_updater.update({"log": f"{result}{time_info}"})
@@ -1203,25 +1205,29 @@ class Envoy:
             if continue_request:
                 # if we're here no error or a timeout in continue_update mode
                 # check if deadline passed on this
-                time_info = (
-                    f", max_delay {self._request_max_delay}, timeouts {timed_out_count}"
-                )
+                time_info = f", max_delay {self._request_max_delay}, timeouts {updaters_timed_out}"
                 if update_on_deadline:
-                    time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {timed_out_count}"
+                    time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {updaters_timed_out}"
                 _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
                 track_updater.update({"log": f"{result}{time_info}"})
                 # exit updating if time runs out and on dead line
                 if update_on_deadline and time_left <= 0:
+                    dead_lined = f"Update deadline reached at start of {updaters_started} of {updaters_count} updaters"
+                    update_result.update({"error": dead_lined})
                     break
 
         # we don't get here if timeout or other error occurred if continue_update is not enabled
         update_result.update({"coverage": self._request_continue_result})
 
-        # if all tried updaters timed-out raise, do not raise if only some where
+        # raise if all tried updaters timed-out, do not raise if only some
         # timed-out or not done because update ran out of time.
-        if updater_count and timed_out_count == updaters_done:
+        if updaters_count and updaters_timed_out == updaters_started:
             _msg = (
-                f"Timeout for all tried updaters ({timed_out_count} of {updater_count})"
+                dead_lined
+                if bool(dead_lined)
+                else (
+                    f"Timeout for all tried updaters ({updaters_timed_out} of {updaters_count})"
+                )
             )
             update_result.update({"error": _msg})
             raise EnvoyCommunicationError(_msg)
@@ -1229,15 +1235,11 @@ class Envoy:
         # Report success if all updaters did not have error
         # for non continue_update mode partial success does not apply, update raised already
         # for continue_update report partial success if at least 1 updaters did not have error, coverage will signal amount
-        success = (
-            updaters_done > 0
-            and updaters_done == updater_count
-            and timed_out_count == 0
-        )
-        partial = not success and updaters_done > timed_out_count
+        success = updaters_started > 0 and updaters_successful == updaters_count
+        partial = not success and updaters_successful > 0
 
         # backward compatible, no updaters was never raised and updated data
-        if not updater_count:
+        if not updaters_count:
             update_result.update({"error": "No updaters registered"})
 
         self._validate_update(data)

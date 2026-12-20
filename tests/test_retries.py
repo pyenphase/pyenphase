@@ -1109,7 +1109,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 75
 
-    # configure test test first request find time already expired
+    # configure test that first updater find time already expired
     envoy.set_retry_policy(
         max_delay=3,
         continue_update=True,
@@ -1122,7 +1122,9 @@ async def test_retry_policy_with_continue_update(
     update_result = {}
     with (
         patch("time.monotonic", side_effect=itertools.count(start=100, step=5)),
-        pytest.raises(EnvoyCommunicationError, match="Timeout for all"),
+        pytest.raises(
+            EnvoyCommunicationError, match="Update deadline reached at start of"
+        ),
     ):
         envoy.data = previous_envoy_data = _mark_raw("Empty")
         data = previous_data = _mark_raw("Blank")
@@ -1139,12 +1141,76 @@ async def test_retry_policy_with_continue_update(
     assert not envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 0
     assert (
-        envoy.last_update_result["error"] == "Timeout for all tried updaters (1 of 4)"
+        envoy.last_update_result["error"]
+        == "Update deadline reached at start of 1 of 4 updaters"
     )
     assert (
         envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"]
         == "deadline"
     )
+    stats = envoy.last_request_statistics
+    assert stats["on_deadline"]
+
+    # reset all mocks back to fixture
+    mock_aioresponse.clear()
+    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    await envoy.probe()
+
+    # configure test that second request find time already expired
+    envoy.set_retry_policy(
+        max_delay=20,
+        continue_update=True,
+        timeout=14.1,
+        max_attempts=1,
+        wait_multiplier=0,
+        limit_update_to_delay=True,
+    )
+
+    update_result = {}
+    with (
+        patch(
+            "time.monotonic",
+            side_effect=itertools.chain(
+                itertools.accumulate(
+                    [0, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01], initial=100
+                ),
+                itertools.count(103, 5),
+            ),
+        ),
+        pytest.raises(
+            EnvoyCommunicationError, match=r"Partial update, not all data was updated\."
+        ),
+    ):
+        envoy.data = previous_envoy_data = _mark_raw("Empty")
+        data = previous_data = _mark_raw("Blank")
+        data = await envoy.update()
+
+    print(f"\n{envoy.last_update_result}")
+    print(f"\n{envoy.last_request_statistics}")
+
+    assert data == previous_data
+    assert envoy.data != previous_envoy_data
+    assert data != envoy.data
+
+    print(f"\n{envoy.last_update_result}")
+    print(f"\n{envoy.last_request_statistics}")
+
+    assert not envoy.last_update_result["success"]
+    assert envoy.last_update_result["partial"]
+    assert envoy.last_update_result["coverage"] == 25
+    # second updater failing, first should be done, second deadline
+    assert (
+        envoy.last_update_result["error"]
+        == "Update deadline reached at start of 2 of 4 updaters"
+    )
+    assert (
+        envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"] == "done"
+    )
+    assert (
+        envoy.last_update_result["updaters"]["EnvoyProductionJsonUpdater"]["status"]
+        == "deadline"
+    )
+
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]
 
