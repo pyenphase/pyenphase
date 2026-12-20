@@ -488,7 +488,7 @@ class Envoy:
                 original_delay,
             )
             _LOGGER.debug(
-                "Request with request_on_deadline for %s, available time: %s of %s",
+                "Request with deadline for %s, available time: %s of %s",
                 endpoint,
                 round(max_delay, 1),
                 original_delay,
@@ -1160,12 +1160,9 @@ class Envoy:
 
             except TimeoutError as err:
                 # make sure to catch timeout before clienterror
-                _LOGGER.debug("Update timeouterror %s, %s", updater_name, err)
-
-                _LOGGER.debug("Update timeouterror %s, %s", updater_name, type(err))
                 timed_out_count += 1
                 track_updater.update(
-                    {"status": "Timeout", "error": (_msg := f"Timeout {err!s}")}
+                    {"status": "timeout", "error": (_msg := f"Timeout {err!s}")}
                 )
 
                 if not continue_request:
