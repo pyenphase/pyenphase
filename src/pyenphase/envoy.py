@@ -455,7 +455,7 @@ class Envoy:
         Use :py:meth:`~pyenphase.Envoy.set_retry_policy`
         to configure retry settings.
 
-        :param endpoint: Envoy Endpoint to access, must start start with leading /
+        :param endpoint: Envoy Endpoint to access, must start with leading /
         :param data: optional data dictionary to send to the Envoy.
             Defaults to none, if none a GET request is issued.
         :param method: HTTP method to use when sending data dictionary,
@@ -464,7 +464,7 @@ class Envoy:
             was completed or HTTP status 401 or 404 is returned
         :raises aiohttp.ClientError: on communication errors once retries are exhausted
         :raises TimeoutError: on timeouts once retries are exhausted
-        :raises EnvoyDeadlineExceeded: if on dealine and dealine is exceed at start of request
+        :raises EnvoyDeadlineExceeded: if on deadline and deadline is exceed at start of request
         :raises EnvoyClientClosedError: when aiohttp client is closed
         :return: request response.
         """
@@ -541,13 +541,13 @@ class Envoy:
         :py:meth:`~pyenphase.Envoy.update` retry parameters.
 
         See the :any:`retry_policies_doc` documentation for details how
-        set_retry_policy can be used to tune request retrying to your needs,
+        set_retry_policy can be used to tune request retrying to your needs.
 
         Call without parameters to obtain current retry settings.
 
         .. code-block:: python
 
-            print (envoy.set_retry_policy)
+            print (envoy.set_retry_policy())
 
             {
                 'timeout': ClientTimeout(
@@ -588,7 +588,7 @@ class Envoy:
             when checking if next retry is within allowed time.  Optional, if not
             specified, setting is not changed. Default setting is False, next retry
             may start if the end of previous try is within allowed time, even if it
-            would actually after allowed time start as result of inserted wait time.
+            would actually start after the allowed time.
             See the :any:`retry_policies_doc` documentation for further details.
         :param continue_update: flag to allow :py:meth:`pyenphase.Envoy.update`
             continue with next endpoint on timeouts.  Optional,  if not specified,
