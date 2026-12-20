@@ -1160,6 +1160,10 @@ class Envoy:
                     }
                 )
 
+                if not continue_request:
+                    update_result.update({"error": _msg})
+                    raise EnvoyCommunicationError(_msg) from err
+
             except TimeoutError as err:
                 # make sure to catch timeout before clienterror
                 updaters_timed_out += 1

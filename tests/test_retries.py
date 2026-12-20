@@ -24,6 +24,7 @@ from pyenphase.exceptions import (
     EnvoyAuthenticationRequired,
     EnvoyClientClosedError,
     EnvoyCommunicationError,
+    EnvoyDeadlineExceeded,
     EnvoyError,
     EnvoyFirmwareCheckError,
     EnvoyFirmwareFatalCheckError,
@@ -1134,9 +1135,6 @@ async def test_retry_policy_with_continue_update(
     assert envoy.data == previous_envoy_data
     assert data != envoy.data
 
-    print(f"\n{envoy.last_update_result}")
-    print(f"\n{envoy.last_request_statistics}")
-
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 0
@@ -1185,15 +1183,9 @@ async def test_retry_policy_with_continue_update(
         data = previous_data = _mark_raw("Blank")
         data = await envoy.update()
 
-    print(f"\n{envoy.last_update_result}")
-    print(f"\n{envoy.last_request_statistics}")
-
     assert data == previous_data
     assert envoy.data != previous_envoy_data
     assert data != envoy.data
-
-    print(f"\n{envoy.last_update_result}")
-    print(f"\n{envoy.last_request_statistics}")
 
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["partial"]
@@ -1213,6 +1205,32 @@ async def test_retry_policy_with_continue_update(
 
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]
+
+    envoy.set_retry_policy(
+        max_delay=20,
+        continue_update=False,
+        timeout=13.9,
+        max_attempts=5,
+        wait_multiplier=0,
+        limit_update_to_delay=False,
+    )
+
+    # test EnvoyDeadlineExceeded is handled if not continue_request
+    with (
+        patch("time.monotonic", side_effect=itertools.count(start=100, step=1)),
+        # patch.object(envoy, "request", side_effect=EnvoyDeadlineExceeded),
+        patch(
+            "pyenphase.envoy.EnvoyMetersUpdater.update",
+            side_effect=EnvoyDeadlineExceeded(
+                "test deadline passed in non continue mode"
+            ),
+        ),
+        pytest.raises(
+            EnvoyCommunicationError,
+            match="Deadline passed test deadline passed in non continue mode",
+        ),
+    ):
+        data = await envoy.update()
 
     envoy.set_retry_policy(
         max_delay=3,
