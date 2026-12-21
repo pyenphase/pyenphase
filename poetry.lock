@@ -1597,14 +1597,14 @@ filelock = ">=3.15.4"
 
 [[package]]
 name = "python-jsonpath"
-version = "2.4.0"
+version = "2.4.1"
 description = "JSONPath, JSON Pointer and JSON Patch for Python."
 optional = false
 python-versions = ">=3.8"
 groups = ["dev"]
 files = [
-    {file = "python_jsonpath-2.4.0-py3-none-any.whl", hash = "sha256:424c971c49813ab4bdfca3878eec1ed9445c118699ee8542ce9283b63636703a"},
-    {file = "python_jsonpath-2.4.0.tar.gz", hash = "sha256:e44d13bf4e34b25c2b6f75b9cc6cea39711273be745a089e349b74d462cd8bfd"},
+    {file = "python_jsonpath-2.4.1-py3-none-any.whl", hash = "sha256:1a5e005a6e0bde823b24dacf1d3fbdf9572c220763aaf08456f2fc4ea17725d3"},
+    {file = "python_jsonpath-2.4.1.tar.gz", hash = "sha256:eab90438ac15df828449a91f43c01311936f1e898042f6afef8797d62c35acb6"},
 ]
 
 [package.extras]
