@@ -103,6 +103,8 @@ _LOGGER = logging.getLogger(__name__)
 
 _ModelT = TypeVar("_ModelT")
 
+UPDATE_HISTORY_SIZE = 60
+UPDATE_FAILURE_HISTORY_SIZE = 120
 
 DEFAULT_HEADERS = {
     "Accept": "application/json",
@@ -248,6 +250,8 @@ class Envoy:
         self._envoy_options: EnvoyOptions = envoy_options
         if v2_acb_mode:
             self._envoy_options |= EnvoyOptions.V2_ACB_MODE
+        self._update_failure_history: list[dict[str, Any]] = []
+        self._update_history: list[dict[str, Any]] = []
 
     async def setup(self) -> None:
         """
@@ -1097,6 +1101,11 @@ class Envoy:
             "settings": self.set_retry_policy(),
         }
         self._update_result = update_result
+        self._update_history.append(update_result)
+        if (_l := len(self._update_history)) > UPDATE_HISTORY_SIZE:
+            del self._update_history[: (_l - UPDATE_HISTORY_SIZE)]
+        if (_l := len(self._update_failure_history)) > UPDATE_FAILURE_HISTORY_SIZE:
+            del self._update_failure_history[: (_l - UPDATE_FAILURE_HISTORY_SIZE)]
         self._request_continue_result = 0
 
         # Some of the updaters use the same endpoint
@@ -1163,6 +1172,7 @@ class Envoy:
 
                 if not continue_request:
                     update_result.update({"error": _msg})
+                    self._update_failure_history.append(update_result)
                     raise EnvoyCommunicationError(_msg) from err
 
             except TimeoutError as err:
@@ -1174,6 +1184,7 @@ class Envoy:
 
                 if not continue_request:
                     update_result.update({"error": _msg})
+                    self._update_failure_history.append(update_result)
                     raise EnvoyCommunicationError(_msg) from err
 
             except aiohttp.ClientError as err:
@@ -1184,12 +1195,14 @@ class Envoy:
                     }
                 )
                 update_result.update({"error": _msg})
+                self._update_failure_history.append(update_result)
                 raise EnvoyCommunicationError(_msg) from err
 
             except Exception as err:
                 # only to register error in last result
                 update_result.update({"error": (_msg := f"Exception {err!s}")})
                 track_updater.update({"error": _msg, "status": "error"})
+                self._update_failure_history.append(update_result)
                 raise
 
             finally:
@@ -1239,6 +1252,7 @@ class Envoy:
                 )
             )
             update_result.update({"error": _msg})
+            self._update_failure_history.append(update_result)
             raise EnvoyCommunicationError(_msg)
 
         # Report success if all updaters did not have error
@@ -1257,6 +1271,7 @@ class Envoy:
         # signal partial update as error with update details
         # data has been updated as requested by continue_update mode being on
         if not success and partial:
+            self._update_failure_history.append(update_result)
             raise EnvoyPartialUpdate(
                 "Partial update, not all data was updated.",
                 deepcopy(self.last_update_result),
@@ -1340,10 +1355,8 @@ class Envoy:
         for name, value in items:
             with contextlib.suppress(AttributeError):
                 if name == "raw":
-                    print(f"merging {name} {value}")
                     self.data.raw.update(merge_data.raw)
                 elif value is not None and value != {}:
-                    print(f"merging {name} {value}")
                     setattr(self.data, name, value)
         return self.data
 

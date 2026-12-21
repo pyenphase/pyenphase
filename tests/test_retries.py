@@ -751,6 +751,8 @@ async def test_session_closed_at_update(
 
 
 @pytest.mark.asyncio
+@patch("pyenphase.envoy.UPDATE_HISTORY_SIZE", 5)
+@patch("pyenphase.envoy.UPDATE_FAILURE_HISTORY_SIZE", 3)
 async def test_retry_policy_with_continue_update(
     mock_aioresponse: aioresponses,
     test_client_session: aiohttp.ClientSession,
@@ -984,6 +986,9 @@ async def test_retry_policy_with_continue_update(
     assert not envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 25
     assert envoy.last_update_result["error"] == "Exception Test production OSError"
+
+    assert len(envoy._update_history) <= 5
+    assert len(envoy._update_failure_history) <= 4
 
     # set policy to let update continue with next updater
     # test all endpoint timing out which should
