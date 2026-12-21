@@ -858,7 +858,7 @@ async def test_retry_policy_with_continue_update(
     assert result[RetryElements.MAX_DELAY] == DEFAULT_MAX_REQUEST_DELAY
     assert not result[RetryElements.STOP_BEFORE]
     assert result[RetryElements.CONTINUE_UPDATE]
-    assert not result[RetryElements.UPDATE_ON_DEADLINE]
+    assert not result[RetryElements.LIMIT_UPDATE_TO_DELAY]
 
     override_mock(
         mock_aioresponse,

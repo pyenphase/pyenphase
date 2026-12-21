@@ -236,7 +236,7 @@ class Envoy:
         self._request_max_delay: int = DEFAULT_MAX_REQUEST_DELAY
         self._request_wait_multiplier: float = 2
         self._request_continue_update: bool = False
-        self._update_on_deadline: bool = False
+        self._limit_update_to_delay: bool = False
         self._request_stop_before: bool = False
         self._request_continue_result: int = 0
         self._request_last_attempts: int = 0
@@ -562,7 +562,7 @@ class Envoy:
                 'wait_multiplier': 2,
                 'stop_before': False,
                 'continue_update': False,
-                'update_on_deadline': False
+                'limit_update_to_delay': False
             }
 
         :param timeout: aiohttp ClientTimeout to use. Optional, if not specified
@@ -615,7 +615,7 @@ class Envoy:
         if continue_update is not None:
             self._request_continue_update = continue_update
         if limit_update_to_delay is not None:
-            self._update_on_deadline = limit_update_to_delay
+            self._limit_update_to_delay = limit_update_to_delay
         _LOGGER.debug(
             "Request retries set to timeout: %s, max_attempts: %s, max_delay: %s, wait_multiplier: %s, stop_before %s,  continue_update: %s, limit_update_to_delay: %s",
             self._timeout,
@@ -624,7 +624,7 @@ class Envoy:
             self._request_wait_multiplier,
             self._request_stop_before,
             self._request_continue_update,
-            self._update_on_deadline,
+            self._limit_update_to_delay,
         )
         return {
             RetryElements.TIMEOUT.value: self._timeout,
@@ -633,7 +633,7 @@ class Envoy:
             RetryElements.WAIT_MULTIPLIER.value: self._request_wait_multiplier,
             RetryElements.STOP_BEFORE.value: self._request_stop_before,
             RetryElements.CONTINUE_UPDATE.value: self._request_continue_update,
-            RetryElements.UPDATE_ON_DEADLINE.value: self._update_on_deadline,
+            RetryElements.LIMIT_UPDATE_TO_DELAY.value: self._limit_update_to_delay,
         }
 
     @property
@@ -1116,7 +1116,7 @@ class Envoy:
 
         previous_done_at = (update_start := time.monotonic())
         continue_request = self._request_continue_update
-        update_on_deadline = self._update_on_deadline
+        update_on_deadline = self._limit_update_to_delay
         dead_line: int | float = self._request_max_delay + update_start
         dead_lined: str = ""
         updaters_count = len(self._updaters)

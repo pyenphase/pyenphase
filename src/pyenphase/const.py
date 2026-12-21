@@ -307,4 +307,4 @@ class RetryElements(enum.StrEnum):
     WAIT_MULTIPLIER = "wait_multiplier"  #: wait multiplier value
     STOP_BEFORE = "stop_before"  #: stop_before is active
     CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
-    UPDATE_ON_DEADLINE = "update_on_deadline"  #: Use max_delay as overall time limit for :py:meth:`pyenphase.Envoy.update` call if continue_update is on
+    LIMIT_UPDATE_TO_DELAY = "limit_update_to_delay"  #: Use max_delay as overall time limit for :py:meth:`pyenphase.Envoy.update` call if continue_update is on
