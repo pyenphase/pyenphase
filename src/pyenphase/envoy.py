@@ -1216,7 +1216,11 @@ class Envoy:
                 _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
                 track_updater.update({"log": f"{result}{time_info}"})
                 # exit updating if time runs out and on dead line
-                if update_on_deadline and time_left <= 0:
+                if (
+                    (updaters_started < updaters_count)
+                    and update_on_deadline
+                    and (time_left <= 0)
+                ):
                     dead_lined = f"Update deadline reached, updater count: {updaters_count}, started: {updaters_started} of which with success: {updaters_successful}, time-outs: {updaters_timed_out}"
                     update_result.update({"error": dead_lined})
                     break
