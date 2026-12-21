@@ -1124,7 +1124,7 @@ async def test_retry_policy_with_continue_update(
     with (
         patch("time.monotonic", side_effect=itertools.count(start=100, step=5)),
         pytest.raises(
-            EnvoyCommunicationError, match="Update deadline reached at start of"
+            EnvoyCommunicationError, match="Update deadline reached, updater count"
         ),
     ):
         envoy.data = previous_envoy_data = _mark_raw("Empty")
@@ -1140,7 +1140,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 0
     assert (
         envoy.last_update_result["error"]
-        == "Update deadline reached at start of 1 of 4 updaters"
+        == "Update deadline reached, updater count: 4, started: 1 of which with success: 0, time-outs: 1"
     )
     assert (
         envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"]
@@ -1193,7 +1193,7 @@ async def test_retry_policy_with_continue_update(
     # second updater failing, first should be done, second deadline
     assert (
         envoy.last_update_result["error"]
-        == "Update deadline reached at start of 2 of 4 updaters"
+        == "Update deadline reached, updater count: 4, started: 2 of which with success: 1, time-outs: 1"
     )
     assert (
         envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"] == "done"
