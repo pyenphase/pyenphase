@@ -1,5 +1,6 @@
 """Enphase Envoy class"""
 
+import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -1083,7 +1084,7 @@ class Envoy:
         :raises EnvoyClientClosedError: when aiohttp client is closed
         :raises EnvoyPartialUpdate: when in continue_update mode and timeouterror occurred
             for one or more updaters or total allowed time was exceeded and not all data
-            was collected in time. Error data contains last_update_result.
+            was collected in time. Error data contains last_update_result and partial data.
         :return: Collected Envoy data
         """
         update_result: dict[str, Any] = {
@@ -1248,7 +1249,6 @@ class Envoy:
 
         self._validate_update(data)
         update_result.update({"success": success, "partial": partial})
-        self.data = data
 
         # signal partial update as error with update details
         # data has been updated as requested by continue_update mode being on
@@ -1256,7 +1256,9 @@ class Envoy:
             raise EnvoyPartialUpdate(
                 "Partial update, not all data was updated.",
                 deepcopy(self.last_update_result),
+                data,
             )
+        self.data = data
 
         return data
 
@@ -1308,6 +1310,38 @@ class Envoy:
         :return: dict
         """
         return deepcopy(self._update_result)
+
+    def merge_data(self, merge_data: EnvoyData) -> EnvoyData:
+        """
+        Update Envoy.data from merge_data members values.
+
+        Each merge_data member that is not None or {} will update the same member
+        in Envoy.data.
+
+        :param merge_data: EnvoyData record from which fields that contain data
+            are stored in Envoy.data. Fields that are None or {} are skipped
+            and not updated in Envoy.data.
+        :raises ValueError: if Envoy.data is not yet initialized by update call.
+        :return: updated Envoy.data record.
+
+        """
+        if not (self.data):
+            raise ValueError("Tried to merge data before Envoy was queried.")
+        slots = getattr(type(merge_data), "__slots__", ())
+        items = (
+            (name, getattr(merge_data, name))
+            for name in slots
+            if hasattr(merge_data, name)
+        )
+        for name, value in items:
+            with contextlib.suppress(AttributeError):
+                if name == "raw":
+                    print(f"merging {name} {value}")
+                    self.data.raw.update(merge_data.raw)
+                elif value is not None and value != {}:
+                    print(f"merging {name} {value}")
+                    setattr(self.data, name, value)
+        return self.data
 
     async def _json_request(
         self, end_point: str, data: dict[str, Any] | None, method: str | None = None

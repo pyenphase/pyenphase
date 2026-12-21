@@ -768,6 +768,10 @@ async def test_retry_policy_with_continue_update(
         _.raw.update({"test": test})
         return _
 
+    # test merge before data was initialized
+    with pytest.raises(ValueError):
+        envoy.merge_data(EnvoyData())
+
     # test update with probe that fails
     override_mock(
         mock_aioresponse,
@@ -870,22 +874,25 @@ async def test_retry_policy_with_continue_update(
     update_result = {}
     envoy.data = previous_envoy_data = _mark_raw("Empty")
     data = previous_data = _mark_raw("Blank")
+    err_data = previous_error_data = _mark_raw("Error")
     try:
         data = await envoy.update()
     except EnvoyPartialUpdate as err:
         update_result = err.result
+        err_data = err.partial_data
 
     assert update_result == envoy.last_update_result
 
     # update() continued till the end and production
-    # data is skipped. envoy.data is now changed
-    # and no longer same as previous data set
-    # as update() did raise and not update data
-    assert envoy.data != previous_envoy_data
+    # data is skipped. envoy.data is not changed
+    # and same as previous data set
+    # as update() did raise and did not update data
+    assert envoy.data == previous_envoy_data
     assert data == previous_data
     assert data != envoy.data
+    assert err_data != previous_error_data
 
-    data = envoy.data
+    data = err_data
 
     # ctmeters before production / consumption
     # and inverter after them should have data
@@ -1045,16 +1052,19 @@ async def test_retry_policy_with_continue_update(
         try:
             envoy.data = previous_envoy_data = _mark_raw("Empty")
             data = previous_data = _mark_raw("Blank")
+            err_data = previous_error_data = _mark_raw("Error")
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
             update_result = err.result
+            err_data = err.partial_data
 
-    # data is not updated because of the raise
+    # data is not updated because of the partial data raise
     assert data == previous_data
-    assert envoy.data != previous_envoy_data
+    assert envoy.data == previous_envoy_data
     assert data != envoy.data
+    assert err_data != previous_error_data
 
-    data = envoy.data
+    data = err_data
 
     assert update_result == envoy.last_update_result
     assert data.ctmeters != {}
@@ -1085,18 +1095,22 @@ async def test_retry_policy_with_continue_update(
         try:
             envoy.data = previous_envoy_data = _mark_raw("Empty")
             data = previous_data = _mark_raw("Blank")
+            err_data = previous_error_data = _mark_raw("Error")
             data = await envoy.update()
         except EnvoyPartialUpdate as err:
             update_result = err.result
+            err_data = err.partial_data
 
-    # data is no longer previous data as update()
-    # raises after updating envoy.data
-    # but data is not updated because of the raise
+    # data is previous data as update()
+    # raises after before updating envoy.data
+    # data is not updated because of the raise
+    # err.partila_data has the partial data collected
     assert data == previous_data
-    assert envoy.data != previous_envoy_data
+    assert envoy.data == previous_envoy_data
     assert data != envoy.data
+    assert err_data != previous_error_data
 
-    data = envoy.data
+    data = err_data
 
     assert update_result == envoy.last_update_result
 
@@ -1175,17 +1189,29 @@ async def test_retry_policy_with_continue_update(
                 itertools.count(103, 5),
             ),
         ),
-        pytest.raises(
-            EnvoyCommunicationError, match=r"Partial update, not all data was updated\."
-        ),
+        # pytest.raises(
+        #     EnvoyPartialUpdate, match=r"Partial update, not all data was updated\."
+        # ) as err,
     ):
-        envoy.data = previous_envoy_data = _mark_raw("Empty")
-        data = previous_data = _mark_raw("Blank")
-        data = await envoy.update()
+        try:
+            envoy.data = previous_envoy_data = _mark_raw("Empty")
+            data = previous_data = _mark_raw("Blank")
+            err_data = previous_error_data = _mark_raw("Error")
+            data = await envoy.update()
+        except EnvoyPartialUpdate as err:
+            update_result = err.result
+            err_data = err.partial_data
 
     assert data == previous_data
-    assert envoy.data != previous_envoy_data
+    assert envoy.data == previous_envoy_data
     assert data != envoy.data
+
+    merged_data = envoy.merge_data(err_data)
+    # only meters has data
+    assert merged_data.ctmeters != {}
+    assert merged_data.system_production is None
+    assert merged_data.system_consumption is None
+    assert merged_data.inverters == {}
 
     assert not envoy.last_update_result["success"]
     assert envoy.last_update_result["partial"]

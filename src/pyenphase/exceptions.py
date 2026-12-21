@@ -5,6 +5,8 @@ from typing import Any
 
 import aiohttp
 
+from pyenphase.models.envoy import EnvoyData
+
 
 class EnvoyError(Exception):
     """Base class for Envoy exceptions."""
@@ -139,14 +141,20 @@ class EnvoyPoorDataQuality(EnvoyError):
 
 class EnvoyPartialUpdate(EnvoyCommunicationError):
     """
-    Exception raised when update returns partial data.
+    Exception raised when :py:meth:`~pyenphase.Envoy.update` returns partial data.
 
     - when continue_update mode is enabled
     - and timeouterror occurred for one or more updaters
     - or total allowed time was exceeded and not all data was collected in time
 
-    Envoy.data has been updated, but data records may contain None, {} or an
-    inconsistent updater data set for failed updaters.
+    Envoy.data is unchanged. Retrieved data is returned in
+    the `partial_data` field of this error but is only a subset of regular collected data.
+    As updaters collect their data before updating results,
+    the data set is consistent per updater, either missing or present.
+
+    As Envoy.data is not updated with any of the retrieved data, it now may have
+    some outdated data. If needed, use :py:meth:`Envoy.merge_data(err.partial_data) <pyenphase.Envoy.merge_data>`
+    to merge the partial data available in the error with the previous envoy data.
 
     """
 
@@ -154,10 +162,14 @@ class EnvoyPartialUpdate(EnvoyCommunicationError):
     result: dict[
         str, Any
     ]  #: Last update result from :py:meth:`~pyenphase.Envoy.last_update_result`
+    partial_data: EnvoyData  #: The partial data received
 
-    def __init__(self, status: str, result: dict[str, Any]) -> None:
+    def __init__(
+        self, status: str, result: dict[str, Any], partial_data: EnvoyData
+    ) -> None:
         self.status = status
         self.result = result
+        self.partial_data = partial_data
         super().__init__(status)
 
 

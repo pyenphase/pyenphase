@@ -19,7 +19,7 @@ Upon a failed request both thresholds are checked. If either one is exceeded, th
 
 ### Wait time
 
-If a retry is attempted, it is delayed by some random wait time between 0 and 5 before the request is started.
+If a retry is attempted, it is delayed by some random wait time between 0 and 5 seconds, before the request is started again.
 
 The wait policy used is the random exponential one, it generates a random number between 0 and an increasing upper limit. This results in potential larger random values as retries continue. The control for it is the `wait_multiplier`. The upper limited is calculated at each retry using `min(wait_multiplier * (2 ^ (attempt_number - 1)),5)`. The upper limit starts with `wait_multiplier` value and is capped to the value 5.
 
@@ -56,7 +56,7 @@ This specifies the time span in which a new retry may be started. Default value 
 :end-at: DEFAULT_MAX_REQUEST_DELAY
 ```
 
-The threshold check compares the elapsed time in seconds since the start of the first request with the max_delay value. If max_delay is reached or exceeded, retrying is aborted and the cause error is reraised.
+The threshold check compares the elapsed time in seconds since the start of the first request with the max_delay value. If max_delay is reached or exceeded, no more attempts are allowed, retrying is aborted and the cause error is reraised.
 
 The threshold check is executed when a retry attempt fails. By default the check does not account for the random wait time of up to 5 seconds before the next request is started. This may cause the next attempt to actually start after the max_delay time span already expired. In a worst case scenario the request could take a total of `max_delay + 5 + Timeout` seconds before it finally times out.
 
@@ -103,17 +103,17 @@ When observing {py:meth}`~pyenphase.Envoy.update` failing with {py:class}`~pyenp
 
 ### Continue update
 
-An alternative approach to ending {py:meth}`~pyenphase.Envoy.update` at first time out is based on the assumption that some endpoints requested may fail while others are successful. In the default setting this fails the overall call, while data that could be collected may be of value. Using such a continuation obviously leads to a data set with missing data. Or even inconsistent updater data if the failed updater uses multiple requests and fails before all data is collected. The application must be able to handle this.
+An alternative approach to ending {py:meth}`~pyenphase.Envoy.update` at first time out, is based on the assumption that some endpoints requested may fail while others are successful. In the default setting this fails the overall call, while data that could be collected may be of value. Using such a continuation obviously leads to a data set with missing data. As the individual updaters first collect all their data before processing it, data per updater is present or missing, not somewhere half-way updated.
 
-Optionally, {py:meth}`~pyenphase.Envoy.update` can be used in a `continue_update` mode. In this mode {py:meth}`~pyenphase.Envoy.update` will continue with a next updater if one times out. Using this with a lower number of [retry attempts](#max_attempts) will let the {py:meth}`~pyenphase.Envoy.update` method continue getting other endpoints in case of timeouts. This may result in overall successful data retrieval, but will have `None` or `{}` or inconsistent data for the endpoints that timed-out, the application must be able to handle this.
+Optionally, {py:meth}`~pyenphase.Envoy.update` can be used in a `continue_update` mode. In this mode {py:meth}`~pyenphase.Envoy.update` will continue with a next updater if one times out. This will still be raised as an error, as there will be data with `None` or `{}` values for the endpoints that timed-out, but the partial data can be retrieved by an error handler and used by the application, provided it is capable of handling the missing data.
 
-This may lead to elongated execution time for the {py:meth}`~pyenphase.Envoy.update` call. Each data request issued by the updaters may take up to `max_delay + 5 + Timeout` seconds worst case, if not constrained by the [retry attempts](#max_attempts) setting. If only 1 endpoints fails it is comparable to the default mode, but if multiple endpoints time out, the overall time needed may be significant.
+This may lead to elongated execution time for the {py:meth}`~pyenphase.Envoy.update` call. Each data request issued by the updaters may take up to `max_delay + 5 + Timeout` seconds worst case, if not constrained by the [retry attempts](#max_attempts) setting. If only 1 endpoint fails it is comparable to the default mode, but if multiple endpoints time out, the overall time needed may be significant.
 
-To constrain the overall time needed to a maximum when in `continue_update` mode the `limit_update_to_delay` flag can be used. The flag is only effective in `continue_update` mode and can be set using the `limit_update_to_delay` parameter of {py:meth}`~pyenphase.Envoy.set_retry_policy`. With the flag enabled, {py:meth}`~pyenphase.Envoy.update` will continue with a next updater if one times out. But only as long as the elapsed time since the start of the {py:meth}`~pyenphase.Envoy.update` call and the moment at which a next updater or updater request is started does not exceed [max_delay](#max_delay) seconds. See [Wait time](#wait-time) for details how random waits can be controlled.
+To constrain the overall time needed to a maximum when in `continue_update` mode, the `limit_update_to_delay` flag can be used. The flag is only effective in `continue_update` mode and can be set using the `limit_update_to_delay` parameter of {py:meth}`~pyenphase.Envoy.set_retry_policy`. With the flag enabled, {py:meth}`~pyenphase.Envoy.update` will continue with a next updater if one times out. But only as long as the elapsed time since the start of the {py:meth}`~pyenphase.Envoy.update` call and the moment at which a next updater or updater request is started does not exceed [max_delay](#max_delay) seconds. See [Wait time](#wait-time) for details how random waits can be controlled.
 
-In `continue_update` mode, with or without the `limit_update_to_delay` flag enabled, no {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` is raised for time outs, unless all endpoints timed out. Instead, {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` is raised if one or more updaters timed out. Make sure to catch {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` before its parent classes {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` and {py:class}`~pyenphase.exceptions.EnvoyError`. When raised, no data is returned for the call result, but internal Envoy.data is updated. {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate.result` contains the last update result from {py:meth}`~pyenphase.Envoy.last_update_result`.
+In `continue_update` mode, with or without the `limit_update_to_delay` flag enabled, no {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` is raised for time outs, unless all endpoints timed out. Instead, {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` is raised if one or more updaters timed out. Make sure to catch {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` before its parent classes {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` and {py:class}`~pyenphase.exceptions.EnvoyError`. When raised, no data is returned for the call result and the internal Envoy.data is not updated. The partial data is available in the {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate.partial_data` field of the error. The {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate.result` field of the error contains the last update result from {py:meth}`~pyenphase.Envoy.last_update_result`.
 
-Using this mode with a lower number of retry attempts will let the {py:meth}`~pyenphase.Envoy.update` method continue getting other endpoints in case of timeouts. This may result in overall successful data retrieval, but will have `None` or `{}` or inconsistent data for the endpoints that timed-out, the application must be able to handle this.
+Using this mode with a lower number of retry attempts will let the {py:meth}`~pyenphase.Envoy.update` method continue getting other endpoints in case of timeouts. This may result in overall improved data availability, but requires error handling logic to the data effectively as it is raised as an error because of the missing data.
 
 ```python
 partial_update: bool = False
@@ -122,7 +122,7 @@ try:
 except EnvoyPartialUpdate as err:
     # catch EnvoyPartialUpdate first
     update_status = err.result
-    partial_data = envoy.data
+    partial_data = err.partial_data
     partial_update = True
 except EnvoyCommunicationError:
     # disaster strikes
@@ -144,6 +144,8 @@ if partial_update:
         print(f"{updater} error: {status.get('error')}")
     data = partial_data
 ```
+
+When {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` is raised, `Envoy.data` is not updated. `Envoy.data` now may have older data as the data returned in the {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate.partial_data` error field. If needed, Envoy.data can be updated with the newer data in partial_data by using the {py:meth}`~pyenphase.Envoy.merge_data` method passing it `err.partial_data`. This will update `Envoy.data` with data from partial_data that is not None or {}.
 
 ```{note}
 When using update() as a first discovery call after the Probe call or with Probe called from update(), do not use it with `continue_update` enabled as there is no way to distinguish between unavailable endpoints and endpoints that temporarily timed-out. Both will have `None` or `{}` in their data records.
