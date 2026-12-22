@@ -1257,15 +1257,17 @@ class Envoy:
 
             result = f"{updaters_count_log}, done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, result: {self._request_continue_result}"
             previous_done_at = done_at
-            time_info = f", max_delay {self._request_max_delay}"
+            time_info = f", max_delay {max_delay_used}"
             track_updater.update({"log": f"{result}{time_info}"})
 
             if continue_request:
                 # if we're here no error or a timeout in continue_update mode
                 # check if deadline passed on this
-                time_info = f", max_delay {self._request_max_delay}, timeouts {updaters_timed_out}"
+                time_info = (
+                    f", max_delay {max_delay_used}, timeouts {updaters_timed_out}"
+                )
                 if update_on_deadline:
-                    time_info = f", time left: {round(time_left, 1)} of {self._request_max_delay}, timeouts {updaters_timed_out}"
+                    time_info = f", time left: {round(time_left, 1)} of {max_delay_used}, timeouts {updaters_timed_out}"
                 _LOGGER.debug("Update by %s, %s", updater_name, f"{result}{time_info}")
                 track_updater.update({"log": f"{result}{time_info}"})
                 # exit updating if time runs out and on dead line
