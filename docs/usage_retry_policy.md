@@ -145,7 +145,7 @@ if partial_update:
     data = partial_data
 ```
 
-When {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` is raised, `Envoy.data` is not updated. `Envoy.data` now contains older data as the data returned in the {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate.partial_data` error field. Depending on the need, Envoy.data can be replaced by the partial data or the partial data can be used to update Envoy.data from valid data only. In the first case Envoy.data represents the update results including all None and {} data of the failed records.
+When {py:class}`~pyenphase.exceptions.EnvoyPartialUpdate` is raised, `Envoy.data` is not updated. `Envoy.data` now contains older data as the data returned in the {py:attr}`~pyenphase.exceptions.EnvoyPartialUpdate.partial_data` error field. Depending on the need, Envoy.data can be replaced by the partial data or the partial data can be used to update Envoy.data from valid data only. In the first case Envoy.data would then again represents the last update results including all None and {} data of the failed records.
 
 ```python
 if partial_update:
@@ -153,7 +153,8 @@ if partial_update:
     envoy.data = partial_data
 ```
 
-In the second case only valid, not None or {}, data from the partial data is used to update Envoy.data and it now holds last known values, but of different collection times. To update Envoy.data with the newer data in partial_data, use the {py:meth}`~pyenphase.Envoy.merge_data` method passing it the `partial_data`.
+In the second case, only valid, not None or {}, data from the partial data is used to update Envoy.data and it now holds last known values, but of different collection times.
+There also may be data purposely set to None or {} to signal specific situations. This data is excluded from the merge and its purpose is missed. On the other hand, those updates would have been missed equally if the whole dataset is rejected based on the time out. To update Envoy.data with the partial_data, use the {py:meth}`~pyenphase.Envoy.merge_data` method passing it the `partial_data`.
 
 ```python
 if partial_update:
