@@ -1,6 +1,5 @@
 """Enphase Envoy class"""
 
-import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -1401,6 +1400,11 @@ class Envoy:
         Each merge_data member that is not None or {} will update the same member
         in Envoy.data.
 
+        :Note: Be aware when merging partial data as part of :py:class:`~pyenphase.EnvoyPartialUpdate`
+            exception handling, you are working with missing data that is still still None or {}. Or with
+            data purposely set to None or {} to signal specific situations. See
+             :any:`update_retry_policies_doc` documentation for details.
+
         :param merge_data: EnvoyData record from which fields that contain data
             are stored in Envoy.data. Fields that are None or {} are skipped
             and not updated in Envoy.data.
@@ -1417,11 +1421,10 @@ class Envoy:
             if hasattr(merge_data, name)
         )
         for name, value in items:
-            with contextlib.suppress(AttributeError):
-                if name == "raw":
-                    self.data.raw.update(merge_data.raw)
-                elif value is not None and value != {}:
-                    setattr(self.data, name, value)
+            if name == "raw":
+                self.data.raw.update(merge_data.raw)
+            elif value is not None and value != {}:
+                setattr(self.data, name, value)
         return self.data
 
     async def _json_request(
