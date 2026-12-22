@@ -169,7 +169,6 @@ request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0
 request_max_delay: ContextVar[int | float] = ContextVar("request_max_delay")
 # override for request max_attempts
 request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
-# signals request tu use stop_before_delay instead stop_after_delay
 
 
 class Envoy:
@@ -1328,6 +1327,8 @@ class Envoy:
             # backward compatible, no updaters was never raised and updated data
             if not updaters_count:
                 update_result.update({"error": "No updaters registered"})
+                self._update_failure_history.append(update_result)
+                _LOGGER.warning("No updaters registered")
 
             self._validate_update(data)
 
