@@ -95,7 +95,7 @@ The first 2 options may lead to a longer time for the {py:meth}`~pyenphase.Envoy
 
 ## Update retry policy
 
-The {py:meth}`~pyenphase.Envoy.update` method refreshes all data through the sequential activation of multiple [updaters](./updaters.md#updaters). Each updater collects a subset of data and may issue one or more {py:meth}`~pyenphase.Envoy.request` method calls. How many updaters are activated depends on the actual Envoy configuration and is determined by the {py:meth}`~pyenphase.Envoy.probe` method. Each {py:meth}`~pyenphase.Envoy.request` method call issued by the updaters use the retry settings as described [above](#retry-mechanism).
+The {py:meth}`~pyenphase.Envoy.update` method refreshes all data through the sequential activation of multiple [updaters](./updaters.md#updaters). Each updater collects a subset of data and may issue one or more {py:meth}`~pyenphase.Envoy.request` method calls. How many updaters are activated depends on the actual Envoy configuration and is determined by the {py:meth}`~pyenphase.Envoy.probe` method. Each {py:meth}`~pyenphase.Envoy.request` method call issued by the updaters use the retry settings as described [above](#retry-mechanism). The {py:meth}`~pyenphase.Envoy.update` method can specify one time overrides for a number of the retry policy settings described above. These overrides are only used by the single update call specifying them.
 
 In the default setup, if any of the updaters requests raises a retried TimeoutError or aiohttp.ClientError error, the {py:meth}`~pyenphase.Envoy.update` method will abort and reraise these as {py:class}`~pyenphase.exceptions.EnvoyCommunicationError`. Any other error raises as is.
 

@@ -1129,16 +1129,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 75
 
-    # configure test that first updater find time already expired
-    envoy.set_retry_policy(
-        max_delay=3,
-        continue_update=True,
-        timeout=14.1,
-        max_attempts=1,
-        wait_multiplier=0,
-        limit_update_to_delay=True,
-    )
-
+    # override configured settings so that first updater find time already expired
     update_result = {}
     with (
         patch("time.monotonic", side_effect=itertools.count(start=100, step=5)),
@@ -1148,7 +1139,12 @@ async def test_retry_policy_with_continue_update(
     ):
         envoy.data = previous_envoy_data = _mark_raw("Empty")
         data = previous_data = _mark_raw("Blank")
-        data = await envoy.update()
+        data = await envoy.update(
+            max_delay=3,
+            max_attempts=2,
+            continue_update=True,
+            limit_update_to_delay=True,
+        )
 
     assert data == previous_data
     assert envoy.data == previous_envoy_data
@@ -1165,6 +1161,8 @@ async def test_retry_policy_with_continue_update(
         envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"]
         == "deadline"
     )
+    assert envoy.last_update_result["settings"]["max_delay"] == 3
+    assert envoy.last_update_result["settings"]["max_attempts"] == 2
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]
 
@@ -1194,9 +1192,6 @@ async def test_retry_policy_with_continue_update(
                 itertools.count(103, 5),
             ),
         ),
-        # pytest.raises(
-        #     EnvoyPartialUpdate, match=r"Partial update, not all data was updated\."
-        # ) as err,
     ):
         try:
             envoy.data = previous_envoy_data = _mark_raw("Empty")

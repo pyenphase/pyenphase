@@ -578,7 +578,7 @@ class Envoy:
             setting is not changed. Default setting for each instantiated Envoy is
             :py:attr:`~pyenphase.const.DEFAULT_MAX_REQUEST_DELAY`. See the
             :any:`retry_policies_doc` documentation for further details.
-        :param max_attempts: maximum retry attempts, after which no more requests
+        :param max_attempts: maximum attempts, after which no more requests
             are attempted. Optional, if not specified, setting is not changed.
             Default setting for each instantiated Envoy is
             :py:attr:`~pyenphase.const.DEFAULT_MAX_REQUEST_ATTEMPTS`.
@@ -1063,7 +1063,14 @@ class Envoy:
                     f"FW 3.x production all zero at startup ({self._firmware.version})."
                 )
 
-    async def update(self) -> EnvoyData:
+    async def update(
+        self,
+        *,
+        max_delay: int | None = None,
+        max_attempts: int | None = None,
+        continue_update: bool | None = None,
+        limit_update_to_delay: bool | None = None,
+    ) -> EnvoyData:
         """
         Read data from Envoy.
 
@@ -1077,11 +1084,20 @@ class Envoy:
         behavior to your needs. Use :py:meth:`~pyenphase.Envoy.set_retry_policy`
         to configure retry settings.
 
-        Note: when using update() as a first discovery after a Probe call or with the Probe
-        called from it, do not use :py:meth:`continue_update() <pyenphase.Envoy.set_retry_policy>`
-        enabled, as there is no way to distinguish between unavailable endpoints and endpoints
-        that temporarily timed-out. Both will have `None` or `{}` in their data records.
+        :Note: when using update() as a first discovery after a Probe call or with the Probe
+            called from it, do not use :py:meth:`continue_update() <pyenphase.Envoy.set_retry_policy>`
+            enabled, as there is no way to distinguish between unavailable endpoints and endpoints
+            that temporarily timed-out. Both will have `None` or `{}` in their data records.
 
+        The parameters allow a one time override for the retry policy settings as set
+        by :py:meth:`~pyenphase.Envoy.set_retry_policy` or default. See
+        the :any:`retry_policies_doc` documentation for details.
+
+        :param max_delay: optional, one time override value in seconds for max_delay setting.
+        :param max_attempts: optional, one time override value for max_attempts setting.
+        :param continue_update: optional,  one time override for continue_update mode use.
+        :param limit_update_to_delay: optional, one time override for limit_update_to_delay mode use.
+            Only effective if continue_update is enabled.
         :raises EnvoyCommunicationError: when aiohttp network or communication error occurs.
         :raises EnvoyHTTPStatusError: when HTTP status is not 2xx.
         :raises EnvoyClientClosedError: when aiohttp client is closed
@@ -1090,15 +1106,38 @@ class Envoy:
             was collected in time. Error data contains last_update_result and partial data.
         :return: Collected Envoy data
         """
+        max_delay_used = self._request_max_delay if max_delay is None else max_delay
+        max_attempts_used = (
+            self._request_max_attempts if max_attempts is None else max_attempts
+        )
+        continue_request = (
+            self._request_continue_update
+            if continue_update is None
+            else continue_update
+        )
+        update_on_deadline = (
+            self._limit_update_to_delay
+            if limit_update_to_delay is None
+            else limit_update_to_delay
+        )
+
         update_result: dict[str, Any] = {
             "success": False,
             "partial": False,
             "coverage": 0,
             "started": time.time(),
-            "continue_update": self._request_continue_update,
+            "continue_update": continue_request,
             "updaters": {},
             "settings": self.set_retry_policy(),
         }
+        update_result["settings"].update(
+            {
+                RetryElements.MAX_ATTEMPTS.value: max_attempts_used,
+                RetryElements.MAX_DELAY.value: max_delay_used,
+                RetryElements.CONTINUE_UPDATE.value: continue_request,
+                RetryElements.LIMIT_UPDATE_TO_DELAY.value: update_on_deadline,
+            }
+        )
         self._update_result = update_result
         self._update_history.append(update_result)
         if (_l := len(self._update_history)) > UPDATE_HISTORY_SIZE:
@@ -1124,9 +1163,7 @@ class Envoy:
         data = EnvoyData()
 
         previous_done_at = (update_start := time.monotonic())
-        continue_request = self._request_continue_update
-        update_on_deadline = self._limit_update_to_delay
-        dead_line: int | float = self._request_max_delay + update_start
+        dead_line: int | float = max_delay_used + update_start
         dead_lined: str = ""
         updaters_count = len(self._updaters)
         updaters_started = 0
@@ -1146,6 +1183,9 @@ class Envoy:
             token_deadline = request_deadline.set(
                 dead_line if (continue_request and update_on_deadline) else 0
             )
+            token_max_delay = request_max_delay.set(max_delay_used)
+            token_max_attempts = request_max_attempts.set(max_attempts_used)
+
             track_updater = update_result["updaters"][
                 updater_name := type(updater).__name__
             ]
@@ -1207,6 +1247,8 @@ class Envoy:
             finally:
                 request_on_deadline.reset(token_on_deadline)
                 request_deadline.reset(token_deadline)
+                request_max_delay.reset(token_max_delay)
+                request_max_attempts.reset(token_max_attempts)
 
             time_left = dead_line - (done_at := time.monotonic())
             self._request_continue_result = int(
