@@ -1056,7 +1056,11 @@ class Envoy:
                 + production.watt_hours_last_7_days
                 + production.watt_hours_lifetime
             ) == 0:
-                self._update_result.update({"error": "Poor Data Quality"})
+                self._update_result.update(
+                    {
+                        "error": "Poor Data Quality: FW 3.x production all zero at startup"
+                    }
+                )
                 raise EnvoyPoorDataQuality(
                     "Data rejected on rule: "
                     f"FW 3.x production all zero at startup ({self._firmware.version})."
