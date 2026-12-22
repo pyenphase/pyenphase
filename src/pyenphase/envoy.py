@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from copy import deepcopy
@@ -247,8 +248,12 @@ class Envoy:
         self._envoy_options: EnvoyOptions = envoy_options
         if v2_acb_mode:
             self._envoy_options |= EnvoyOptions.V2_ACB_MODE
-        self._update_failure_history: list[dict[str, Any]] = []
-        self._update_history: list[dict[str, Any]] = []
+        self._update_failure_history: deque[dict[str, Any]] = deque(
+            maxlen=UPDATE_FAILURE_HISTORY_SIZE
+        )
+        self._update_history: deque[dict[str, Any]] = deque(
+            maxlen=UPDATE_FAILURE_HISTORY_SIZE
+        )
 
     async def setup(self) -> None:
         """
@@ -1144,12 +1149,6 @@ class Envoy:
         self._update_result = update_result
         self._update_history.append(update_result)
 
-        # constrain size of last results and last failures buffers
-        if (_l := len(self._update_history)) > UPDATE_HISTORY_SIZE:
-            del self._update_history[: (_l - UPDATE_HISTORY_SIZE)]
-        if (_l := len(self._update_failure_history)) > UPDATE_FAILURE_HISTORY_SIZE:
-            del self._update_failure_history[: (_l - UPDATE_FAILURE_HISTORY_SIZE)]
-
         self._request_continue_result = 0
 
         try:  # to update update_results failure history when raising
@@ -1339,7 +1338,7 @@ class Envoy:
             if not success and partial:
                 raise EnvoyPartialUpdate(
                     "Partial update, not all data was updated.",
-                    deepcopy(self.last_update_result),
+                    self.last_update_result,
                     data,
                 )
             self.data = data

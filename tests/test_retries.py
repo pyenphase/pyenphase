@@ -988,7 +988,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["error"] == "Exception Test production OSError"
 
     assert len(envoy._update_history) <= 5
-    assert len(envoy._update_failure_history) <= 4
+    assert len(envoy._update_failure_history) <= 3
 
     # set policy to let update continue with next updater
     # test all endpoint timing out which should
