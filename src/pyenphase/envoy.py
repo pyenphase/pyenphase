@@ -171,7 +171,6 @@ request_max_delay: ContextVar[int | float] = ContextVar("request_max_delay")
 # override for request max_attempts
 request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
 # signals request tu use stop_before_delay instead stop_after_delay
-request_stop_before: ContextVar[bool] = ContextVar("request_stop_before", default=False)
 
 
 class Envoy:
@@ -505,7 +504,7 @@ class Envoy:
 
         stop_policy: StopBaseT = (
             stop_after_delay(max_delay) | stop_after_attempt(max_attempts)
-            if not request_stop_before.get(self._request_stop_before)
+            if not self._request_stop_before
             else stop_before_delay(max_delay) | stop_after_attempt(max_attempts)
         )
         wait_policy: WaitBaseT = wait_random_exponential(
