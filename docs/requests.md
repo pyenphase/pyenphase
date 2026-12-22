@@ -17,6 +17,8 @@ await envoy.close()
 
 You can run the package using {py:meth}`Envoy.request() <pyenphase.Envoy.request>` only (without calling [probe](usage_intro.md#probe) and [update](usage_intro.md#update)), which provides an API into the Envoy without using the internally pre-configured data collections.
 
+{py:meth}`Envoy.request() <pyenphase.Envoy.request>` will retry data requests that raise TimeoutError or aiohttp.ClientError errors. Any other error will be raised and not retried. See [Retry policies](./usage_retry_policy.md#retry-policies) for more information on retries.
+
 ## ClientResponse
 
 {py:meth}`Envoy.request() <pyenphase.Envoy.request>` returns an [aiohttp.ClientResponse](https://docs.aiohttp.org/en/stable/client_reference.html#aiohttp.ClientResponse) as the result. [^1]
