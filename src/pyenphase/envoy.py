@@ -1330,6 +1330,29 @@ class Envoy:
         """
         return deepcopy(self._update_result)
 
+    @property
+    def diagnostics(self) -> dict[str, Any]:
+        """
+        Returns diagnostic information on pyenphase operation.
+
+        Diagnostic information is returned in a dict keyed by
+        diagnostic topic:
+
+        - :update_history: result of last 60 :py:meth:`~pyenphase.Envoy.update` calls as
+            described in :py:meth:`~pyenphase.Envoy.last_update_result`.
+
+        - :update_failure_history: result of last 120 failed :py:meth:`~pyenphase.Envoy.update` calls as
+            described in :py:meth:`~pyenphase.Envoy.last_update_result`.
+
+        :return: dict with various diagnostics data
+        """
+        return deepcopy(
+            {
+                "update_history": self._update_history,
+                "update_failure_history": self._update_failure_history,
+            }
+        )
+
     def merge_data(self, merge_data: EnvoyData) -> EnvoyData:
         """
         Update Envoy.data from merge_data members values.

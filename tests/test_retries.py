@@ -1233,6 +1233,18 @@ async def test_retry_policy_with_continue_update(
         envoy.last_update_result["updaters"]["EnvoyProductionJsonUpdater"]["status"]
         == "deadline"
     )
+    diagnostics = envoy.diagnostics
+    assert diagnostics["update_history"]
+    assert diagnostics["update_failure_history"]
+    assert (
+        diagnostics["update_history"][-1] == diagnostics["update_failure_history"][-1]
+    )
+    assert diagnostics["update_failure_history"][-1] == envoy.last_update_result
+
+    assert (
+        envoy.last_update_result["error"]
+        == "Update deadline reached, updater count: 4, started: 2 of which with success: 1, time-outs: 1"
+    )
 
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]

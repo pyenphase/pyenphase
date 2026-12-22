@@ -158,9 +158,13 @@ In the second case only valid, not None or {}, data from the partial data is use
 ```python
 if partial_update:
     #  Envoy data with valid partial data from error
-    envoy.merge(partial_data)
+    envoy.merge_data(partial_data)
 ```
 
 ```{note}
 When using update() as a first discovery call after the Probe call or with Probe called from update(), do not use it with `continue_update` enabled as there is no way to distinguish between unavailable endpoints and endpoints that temporarily timed-out. Both will have `None` or `{}` in their data records.
 ```
+
+### Diagnostics
+
+To analyze failing updates, the {py:meth}`~pyenphase.Envoy.diagnostics` property is available. For the last 60 {py:meth}`~pyenphase.Envoy.update` calls, the results provided by {py:meth}`~pyenphase.Envoy.last_update_result` are kept. The results of the last 120 failed calls are also kept separately. This data allows for limited after the fact analysis without enabling debug.
