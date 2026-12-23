@@ -147,9 +147,7 @@ class EnvoyUpdater:
 
         The update method is expected to avoid an inconsistent data set caused
         by request failures. It must first collect all endpoint data needed.
-        Each collected json data must be stored in envoy_data.raw when received.
-        Only when all data is collected, envoy_data fields other then `raw` can
-        be updated.
+        Only when all data is collected, envoy_data fields should be updated.
 
         .. code-block:: python
 

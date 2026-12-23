@@ -77,12 +77,8 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
         ensemble_inventory_data: list[dict[str, Any]] = await self._json_request(
             URL_ENSEMBLE_INVENTORY
         )
-        envoy_data.raw[URL_ENSEMBLE_INVENTORY] = ensemble_inventory_data
 
         ensemble_secctrl_data: dict[str, Any] = await self._json_request(
-            URL_ENSEMBLE_SECCTRL
-        )
-        envoy_data.raw[URL_ENSEMBLE_SECCTRL] = await self._json_request(
             URL_ENSEMBLE_SECCTRL
         )
 
@@ -90,22 +86,27 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
             encharge_power_data: dict[str, Any] = await self._json_request(
                 URL_ENCHARGE_BATTERY
             )
-            envoy_data.raw[URL_ENCHARGE_BATTERY] = encharge_power_data
 
         if supported_features & SupportedFeatures.ENPOWER:
             dry_contact_status_data: dict[str, Any] = await self._json_request(
                 URL_DRY_CONTACT_STATUS
             )
-            envoy_data.raw[URL_DRY_CONTACT_STATUS] = dry_contact_status_data
 
             dry_contact_settings_data: dict[str, Any] = await self._json_request(
                 URL_DRY_CONTACT_SETTINGS
             )
-            envoy_data.raw[URL_DRY_CONTACT_SETTINGS] = dry_contact_settings_data
 
         # All data collected, now process data to prevent inconsistent data on timeouts
 
+        envoy_data.raw[URL_ENSEMBLE_INVENTORY] = ensemble_inventory_data
+
+        envoy_data.raw[URL_ENSEMBLE_SECCTRL] = await self._json_request(
+            URL_ENSEMBLE_SECCTRL
+        )
+
         if supported_features & SupportedFeatures.ENCHARGE:
+            envoy_data.raw[URL_ENCHARGE_BATTERY] = encharge_power_data
+
             power: dict[str, Any] = {
                 device["serial_num"]: device
                 for device in encharge_power_data["devices:"]
@@ -128,6 +129,9 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
             )
 
         if supported_features & SupportedFeatures.ENPOWER:
+            envoy_data.raw[URL_DRY_CONTACT_STATUS] = dry_contact_status_data
+            envoy_data.raw[URL_DRY_CONTACT_SETTINGS] = dry_contact_settings_data
+
             # Update Enpower data
             for item in ensemble_inventory_data:
                 if item["type"] != "ENPOWER":
