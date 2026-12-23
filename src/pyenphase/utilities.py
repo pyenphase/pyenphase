@@ -98,6 +98,7 @@ def client_timeout_as_dict(
             "total": timeout.total,
             "connect": timeout.connect,
             "sock_read": timeout.sock_read,
+            "sock_connect": timeout.sock_connect,
             "ceil_threshold": timeout.ceil_threshold,
         }
     return timeout
