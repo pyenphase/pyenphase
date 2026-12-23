@@ -100,9 +100,7 @@ class EnvoyEnembleUpdater(EnvoyUpdater):
 
         envoy_data.raw[URL_ENSEMBLE_INVENTORY] = ensemble_inventory_data
 
-        envoy_data.raw[URL_ENSEMBLE_SECCTRL] = await self._json_request(
-            URL_ENSEMBLE_SECCTRL
-        )
+        envoy_data.raw[URL_ENSEMBLE_SECCTRL] = ensemble_secctrl_data
 
         if supported_features & SupportedFeatures.ENCHARGE:
             envoy_data.raw[URL_ENCHARGE_BATTERY] = encharge_power_data
