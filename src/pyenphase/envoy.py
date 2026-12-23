@@ -2,6 +2,7 @@
 
 import logging
 import time
+from asyncio import CancelledError
 from collections import deque
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
@@ -1251,7 +1252,7 @@ class Envoy:
                     update_result.update({"error": _msg})
                     raise EnvoyCommunicationError(_msg) from err
 
-                except Exception as err:
+                except (Exception, CancelledError) as err:
                     # only to register error in updater last result
                     update_result.update({"error": (_msg := f"Exception {err!s}")})
                     track_updater.update({"error": _msg, "status": "error"})
