@@ -1342,6 +1342,19 @@ class Envoy:
             # signal partial update as error with update
             # results and collected data.
             if not success and partial:
+                # make sure we have an error registered
+                if "error" not in update_result:
+                    update_result.update(
+                        {
+                            "error": (
+                                "Partial update, "
+                                + f"updater count: {updaters_count}, "
+                                + f"started: {updaters_started} of which with "
+                                + f"success: {updaters_successful}, "
+                                + f"time-outs: {updaters_timed_out}"
+                            )
+                        }
+                    )
                 raise EnvoyPartialUpdate(
                     "Partial update, not all data was updated.",
                     self.last_update_result,
