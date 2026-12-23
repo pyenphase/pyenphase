@@ -59,7 +59,6 @@ class EnvoyInventoryUpdater(EnvoyUpdater):
             return
 
         inventory_data: list[dict[str, Any]] = await self._json_request(URL_INVENTORY)
-        envoy_data.raw[URL_INVENTORY] = inventory_data
 
         # Build per-ACB power lookup from devType=11 entries in the v1 inverters response.
         # devType=1 (solar microinverters) are filtered out of envoy_data.inverters, so we
@@ -85,6 +84,9 @@ class EnvoyInventoryUpdater(EnvoyUpdater):
                     err,
                 )
                 raw_v1_inverters = []
+
+        envoy_data.raw[URL_INVENTORY] = inventory_data
+
         acb_power_lookup: dict[str, EnvoyInverter] = {
             inv["serialNumber"]: EnvoyInverter.from_v1_api(inv)
             for inv in raw_v1_inverters
