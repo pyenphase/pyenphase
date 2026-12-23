@@ -60,7 +60,7 @@ The threshold check compares the elapsed time in seconds since the start of the 
 
 The threshold check is executed when a request attempt fails. By default the check does not account for the random wait time of up to 5 seconds before the next request is started. This may cause the next attempt to actually start after the max_delay time span already expired. In a worst case scenario the request could take a total of `max_delay + 5 + Timeout` seconds before it finally times out.
 
-To constrain the time used for the request to the max_delay value, let the threshold check account for the random wait time by enabling the `stop_before` option using {py:meth}`~pyenphase.Envoy.set_retry_policy`. When `stop_before` is True, the threshold check will abort if the inserted wait time would cause the max_delay to be exceeded. This will assure the request takes no longer than max_delay time.
+To constrain the time within which an attempt actually starts to the max_delay value, let the threshold check account for the random wait time. Do this by enabling the `stop_before` option using {py:meth}`~pyenphase.Envoy.set_retry_policy`. When `stop_before` is True, the threshold check will abort if the inserted wait time would cause the max_delay to be exceeded. This will assure no next request is started after the max_delay time. But the last attempt still may be started right before the max_delay en worst case scenario is now `max_delay + Timeout`.
 
 (timeout_doc)=
 
