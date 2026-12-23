@@ -3,6 +3,7 @@
 import itertools
 import logging
 import re
+from asyncio import CancelledError
 from typing import Any
 from unittest.mock import patch
 
@@ -795,7 +796,7 @@ async def test_retry_policy_with_continue_update(
 
     assert (
         envoy.last_update_result["error"]
-        == "Probe Exception Test Probe timeoutexception"
+        == "Probe TimeoutError Test Probe timeoutexception"
     )
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
@@ -990,7 +991,7 @@ async def test_retry_policy_with_continue_update(
     assert not envoy.last_update_result["success"]
     assert not envoy.last_update_result["partial"]
     assert envoy.last_update_result["coverage"] == 25
-    assert envoy.last_update_result["error"] == "Exception Test production OSError"
+    assert envoy.last_update_result["error"] == "OSError Test production OSError"
 
     assert len(envoy._update_history) == HISTORY_SIZE
     assert len(envoy._update_failure_history) == FAILURE_SIZE
@@ -1250,6 +1251,21 @@ async def test_retry_policy_with_continue_update(
 
     stats = envoy.last_request_statistics
     assert stats["on_deadline"]
+
+    # test with asyncio CancelledError
+    with (
+        patch("time.monotonic", side_effect=itertools.count(start=100, step=1)),
+        patch(
+            "pyenphase.envoy.EnvoyMetersUpdater.update",
+            side_effect=CancelledError,
+        ),
+        pytest.raises(
+            CancelledError,
+        ),
+    ):
+        data = await envoy.update()
+
+    assert "CancelledError" in envoy.diagnostics["update_failure_history"][-1]["error"]
 
     envoy.set_retry_policy(
         max_delay=20,

@@ -1168,9 +1168,11 @@ class Envoy:
             if not self._supported_features:
                 try:
                     await self.probe()
-                except Exception as err:
+                except (Exception, CancelledError) as err:
                     # only to register probe error in last result
-                    update_result.update({"error": f"Probe Exception {err!s}"})
+                    update_result.update(
+                        {"error": f"Probe {type(err).__name__} {err!s}"}
+                    )
                     raise
 
             data = EnvoyData()
@@ -1254,7 +1256,9 @@ class Envoy:
 
                 except (Exception, CancelledError) as err:
                     # only to register error in updater last result
-                    update_result.update({"error": (_msg := f"Exception {err!s}")})
+                    update_result.update(
+                        {"error": (_msg := f"{type(err).__name__} {err!s}")}
+                    )
                     track_updater.update({"error": _msg, "status": "error"})
                     raise
 
@@ -1363,7 +1367,7 @@ class Envoy:
                 )
             self.data = data
 
-        except Exception:
+        except (Exception, CancelledError):
             # only to append update result to failure history
             self._update_failure_history.append(update_result)
             raise
