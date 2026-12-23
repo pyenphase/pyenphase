@@ -97,7 +97,11 @@ from .updaters.production import (
     EnvoyProductionUpdater,
 )
 from .updaters.tariff import EnvoyTariffUpdater
-from .utilities import raise_on_client_closed, translate_client_closed
+from .utilities import (
+    client_timeout_as_dict,
+    raise_on_client_closed,
+    translate_client_closed,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -251,9 +255,7 @@ class Envoy:
         self._update_failure_history: deque[dict[str, Any]] = deque(
             maxlen=UPDATE_FAILURE_HISTORY_SIZE
         )
-        self._update_history: deque[dict[str, Any]] = deque(
-            maxlen=UPDATE_FAILURE_HISTORY_SIZE
-        )
+        self._update_history: deque[dict[str, Any]] = deque(maxlen=UPDATE_HISTORY_SIZE)
 
     async def setup(self) -> None:
         """
@@ -571,6 +573,9 @@ class Envoy:
                 'continue_update': False,
                 'limit_update_to_delay': False
             }
+
+        Note that the timeout element may hold an aiohttp.ClientTimeout,
+        which the standard json module cannot serialize.
 
         :param timeout: aiohttp ClientTimeout to use. Optional, if not specified
             , setting is not changed. Default setting for each instantiated Envoy
@@ -1140,6 +1145,7 @@ class Envoy:
         }
         update_result["settings"].update(
             {
+                RetryElements.TIMEOUT.value: client_timeout_as_dict(self._timeout),
                 RetryElements.MAX_ATTEMPTS.value: max_attempts_used,
                 RetryElements.MAX_DELAY.value: max_delay_used,
                 RetryElements.CONTINUE_UPDATE.value: continue_request,
@@ -1415,12 +1421,10 @@ class Envoy:
 
         :return: dict with various diagnostics data
         """
-        return deepcopy(
-            {
-                "update_history": self._update_history,
-                "update_failure_history": self._update_failure_history,
-            }
-        )
+        return {
+            "update_history": deepcopy(list(self._update_history)),
+            "update_failure_history": deepcopy(list(self._update_failure_history)),
+        }
 
     def merge_data(self, merge_data: EnvoyData) -> EnvoyData:
         """

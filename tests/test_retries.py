@@ -31,6 +31,7 @@ from pyenphase.exceptions import (
     EnvoyHTTPStatusError,
     EnvoyPartialUpdate,
 )
+from pyenphase.utilities import client_timeout_as_dict
 
 from .common import (
     load_fixture,
@@ -750,9 +751,13 @@ async def test_session_closed_at_update(
     assert stats["attempt_number"] == 1
 
 
+HISTORY_SIZE = 5
+FAILURE_SIZE = 4
+
+
 @pytest.mark.asyncio
-@patch("pyenphase.envoy.UPDATE_HISTORY_SIZE", 5)
-@patch("pyenphase.envoy.UPDATE_FAILURE_HISTORY_SIZE", 3)
+@patch("pyenphase.envoy.UPDATE_HISTORY_SIZE", HISTORY_SIZE)
+@patch("pyenphase.envoy.UPDATE_FAILURE_HISTORY_SIZE", FAILURE_SIZE)
 async def test_retry_policy_with_continue_update(
     mock_aioresponse: aioresponses,
     test_client_session: aiohttp.ClientSession,
@@ -987,8 +992,10 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 25
     assert envoy.last_update_result["error"] == "Exception Test production OSError"
 
-    assert len(envoy._update_history) <= 5
-    assert len(envoy._update_failure_history) <= 3
+    assert len(envoy._update_history) == HISTORY_SIZE
+    assert len(envoy._update_failure_history) == FAILURE_SIZE
+    assert client_timeout_as_dict(None) is None
+    assert client_timeout_as_dict(45.0) == 45.0
 
     # set policy to let update continue with next updater
     # test all endpoint timing out which should
