@@ -1601,7 +1601,6 @@ class Envoy:
         def err(
             self, message: str | None = None, err: BaseException | None = None
         ) -> None:
-            print(f"*** err {message} {err!s}")
             self.update_result.update(
                 {
                     "error": (
