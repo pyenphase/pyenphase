@@ -1,7 +1,7 @@
 import logging
 from typing import Any
 
-from ..const import URL_DEVICE_DATA, SupportedFeatures
+from ..const import URL_DEVICE_DATA, URL_PRODUCTION_INVERTERS, SupportedFeatures
 from ..exceptions import ENDPOINT_PROBE_EXCEPTIONS, EnvoyAuthenticationRequired
 from ..models.envoy import EnvoyData
 from ..models.inverter import EnvoyInverter
@@ -30,6 +30,34 @@ class EnvoyDeviceDataInvertersUpdater(EnvoyUpdater):
             and "sn" in inverter
         }
 
+    async def _all_inverters_present(
+        self, filtered_inverters: dict[str, Any]
+    ) -> bool:
+        """Verify all solar inverters from v1 endpoint are present in device_data."""
+        try:
+            v1_inverters: list[dict[str, Any]] = await self._json_probe_request(
+                URL_PRODUCTION_INVERTERS
+            )
+            v1_serials = {
+                inv["serialNumber"]
+                for inv in v1_inverters
+                if inv.get("devType", 1) == 1
+            }
+        except (
+            *ENDPOINT_PROBE_EXCEPTIONS,
+            EnvoyAuthenticationRequired,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ) as e:
+            _LOGGER.debug(
+                "Unable to verify inverter list against %s: %s",
+                URL_PRODUCTION_INVERTERS,
+                e,
+            )
+            return False
+        return bool(v1_serials) and v1_serials.issubset(filtered_inverters)
+
     async def probe(
         self, discovered_features: SupportedFeatures
     ) -> SupportedFeatures | None:
@@ -57,15 +85,9 @@ class EnvoyDeviceDataInvertersUpdater(EnvoyUpdater):
         # if more inverters are actually installed they will not be included
         # if so fall back to inverter production page
         try:
-            if inverters_data["deviceCount"] >= inverters_data["deviceDataLimit"]:
-                _LOGGER.debug(
-                    "Disabling inverters device data endpoint "
-                    "as deviceCount reached deviceDataLimit %s: %s - %s",
-                    URL_DEVICE_DATA,
-                    inverters_data["deviceCount"],
-                    inverters_data["deviceDataLimit"],
-                )
-                return None
+            reached_limit = (
+                inverters_data["deviceCount"] >= inverters_data["deviceDataLimit"]
+            )
         except (KeyError, TypeError) as e:
             # if doesn't have these keys, fall back to inverter production
             _LOGGER.debug(
@@ -84,6 +106,17 @@ class EnvoyDeviceDataInvertersUpdater(EnvoyUpdater):
                     "Disabling inverters device data endpoint "
                     "as no active PCU devices were found %s",
                     URL_DEVICE_DATA,
+                )
+                return None
+            if reached_limit and not await self._all_inverters_present(
+                filtered_inverters
+            ):
+                _LOGGER.debug(
+                    "Disabling inverters device data endpoint "
+                    "as deviceCount reached deviceDataLimit %s: %s - %s",
+                    URL_DEVICE_DATA,
+                    inverters_data["deviceCount"],
+                    inverters_data["deviceDataLimit"],
                 )
                 return None
             inverters = {
