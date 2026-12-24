@@ -1224,7 +1224,7 @@ class Envoy:
                 maxlen=UPDATE_FAILURE_HISTORY_SIZE
             )
             self._history: deque[dict[str, Any]] = deque(maxlen=UPDATE_HISTORY_SIZE)
-            self._update_result: dict[str, Any] = {}
+            self.update_result: dict[str, Any] = {}
 
             self.max_delay: int | float
             self.max_attempts: int = 0
@@ -1322,7 +1322,7 @@ class Envoy:
                 else limit_update_to_delay
             )
             # start new resilts store
-            self.update_result: dict[str, Any] = {
+            self.update_result = {
                 "success": False,
                 "partial": False,
                 "coverage": 0,

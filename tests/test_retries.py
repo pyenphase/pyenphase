@@ -780,6 +780,9 @@ async def test_retry_policy_with_continue_update(
     with pytest.raises(ValueError):
         envoy.merge_data(EnvoyData())
 
+    # verify update_tracker initialized
+    assert envoy.last_update_result == {}
+
     # test update with probe that fails
     override_mock(
         mock_aioresponse,
