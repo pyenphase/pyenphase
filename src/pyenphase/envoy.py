@@ -5,7 +5,7 @@ import time
 from asyncio import CancelledError
 from collections import deque
 from collections.abc import Awaitable, Callable
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from copy import deepcopy
 from dataclasses import replace
 from functools import cached_property, partial
@@ -249,14 +249,10 @@ class Envoy:
         self._request_last_elapsed: float = 0.0
         self._request_last_endpoint: str = ""
         self._request_last_on_deadline: bool = False
-        self._update_result: dict[str, Any] = {}
         self._envoy_options: EnvoyOptions = envoy_options
         if v2_acb_mode:
             self._envoy_options |= EnvoyOptions.V2_ACB_MODE
-        self._update_failure_history: deque[dict[str, Any]] = deque(
-            maxlen=UPDATE_FAILURE_HISTORY_SIZE
-        )
-        self._update_history: deque[dict[str, Any]] = deque(maxlen=UPDATE_HISTORY_SIZE)
+        self._utrack = self._update_tracker(self)
 
     async def setup(self) -> None:
         """
@@ -1066,10 +1062,8 @@ class Envoy:
                 + production.watt_hours_last_7_days
                 + production.watt_hours_lifetime
             ) == 0:
-                self._update_result.update(
-                    {
-                        "error": "Poor Data Quality: FW 3.x production all zero at startup"
-                    }
+                self._utrack.err(
+                    message="Poor Data Quality: FW 3.x production all zero at startup"
                 )
                 raise EnvoyPoorDataQuality(
                     "Data rejected on rule: "
@@ -1119,247 +1113,76 @@ class Envoy:
             was collected in time. Error data contains last_update_result and partial data.
         :return: Collected Envoy data
         """
-        # user overrides for retry policy if specified
-        max_delay_used = self._request_max_delay if max_delay is None else max_delay
-        max_attempts_used = (
-            self._request_max_attempts if max_attempts is None else max_attempts
-        )
-        continue_request = (
-            self._request_continue_update
-            if continue_update is None
-            else continue_update
-        )
-        update_on_deadline = (
-            self._limit_update_to_delay
-            if limit_update_to_delay is None
-            else limit_update_to_delay
+        # update uses _update_tracker to collect call results. Start
+        # a new result collection with user overrides for retry policies.
+        self._utrack.start(
+            max_delay=max_delay,
+            max_attempts=max_attempts,
+            continue_update=continue_update,
+            limit_update_to_delay=limit_update_to_delay,
         )
 
-        update_result: dict[str, Any] = {
-            "success": False,
-            "partial": False,
-            "coverage": 0,
-            "started": time.time(),
-            "continue_update": continue_request,
-            "updaters": {},
-            "settings": self.set_retry_policy(),
-        }
-        update_result["settings"].update(
-            {
-                RetryElements.TIMEOUT.value: client_timeout_as_dict(self._timeout),
-                RetryElements.MAX_ATTEMPTS.value: max_attempts_used,
-                RetryElements.MAX_DELAY.value: max_delay_used,
-                RetryElements.CONTINUE_UPDATE.value: continue_request,
-                RetryElements.LIMIT_UPDATE_TO_DELAY.value: update_on_deadline,
-            }
-        )
-        self._update_result = update_result
-        self._update_history.append(update_result)
-
-        self._request_continue_result = 0
-
-        try:  # to update update_results failure history when raising
+        # code encapsulated in try to let _update_track
+        # append to failure history when raising
+        try:
             # Some of the updaters use the same endpoint
             # so we cache the 200 responses for each update
             # cycle to not make duplicate requests
             self._endpoint_cache.clear()
 
-            # if probe never ran or failed fincing anything retry
+            # if probe never ran or failed finding anything, retry probe
             if not self._supported_features:
                 try:
                     await self.probe()
                 except (Exception, CancelledError) as err:
-                    # only to register probe error in last result
-                    update_result.update(
-                        {"error": f"Probe {type(err).__name__} {err!s}"}
-                    )
+                    # register probe error in last result
+                    self._utrack.err("Probe", err)
                     raise
 
             data = EnvoyData()
 
-            update_start = (previous_done_at := time.monotonic())
-            dead_line: int | float = max_delay_used + update_start
-            dead_lined: str = ""
-            updaters_count = len(self._updaters)
-            updaters_started = 0
-            updaters_successful = 0
-            updaters_timed_out = 0
-            update_result["updaters"].update(
-                {
-                    type(updater).__name__: {
-                        "status": "not-started",
-                        "log": "not-started",
-                    }
-                    for updater in self._updaters
-                }
-            )
+            # Now any needed probe is done prepare the collect
+            self._utrack.updater_loop_prep()
 
             for updater in self._updaters:
-                token_on_deadline = request_on_deadline.set(
-                    continue_request and update_on_deadline
-                )
-                token_deadline = request_deadline.set(
-                    dead_line if (continue_request and update_on_deadline) else 0
-                )
-                token_max_delay = request_max_delay.set(max_delay_used)
-                token_max_attempts = request_max_attempts.set(max_attempts_used)
-
-                track_updater = update_result["updaters"][
-                    updater_name := type(updater).__name__
-                ]
-
-                updaters_started += 1
-                updaters_count_log = f"{updaters_started} of {updaters_count}"
-                track_updater.update(
-                    {"log": f"{updaters_count_log}", "status": "started"}
-                )
-
+                # let _update_tracker start its logic
+                self._utrack.updater_start(updater)
                 try:
                     await updater.update(data)
-                    track_updater.update({"status": "done"})
-                    updaters_successful += 1
+                    # change status to done
+                    self._utrack.updater_done()
 
-                except EnvoyDeadlineExceeded as err:
-                    # make sure to catch EnvoyDeadlineExceeded before timeouterror
-                    updaters_timed_out += 1
-                    track_updater.update(
-                        {
-                            "status": "deadline",
-                            "error": (_msg := f"Deadline passed {err!s}"),
-                        }
-                    )
-
-                    if not continue_request:
-                        update_result.update({"error": _msg})
-                        raise EnvoyCommunicationError(_msg) from err
-
-                except TimeoutError as err:
-                    # make sure to catch timeout before clienterror
-                    updaters_timed_out += 1
-                    track_updater.update(
-                        {"status": "timeout", "error": (_msg := f"Timeout {err!s}")}
-                    )
-
-                    if not continue_request:
-                        update_result.update({"error": _msg})
-                        raise EnvoyCommunicationError(_msg) from err
-
-                except aiohttp.ClientError as err:
-                    track_updater.update(
-                        {
-                            "error": (_msg := f"aiohttp ClientError {err!s}"),
-                            "status": "error",
-                        }
-                    )
-                    update_result.update({"error": _msg})
-                    raise EnvoyCommunicationError(_msg) from err
+                except (
+                    TimeoutError,
+                    aiohttp.ClientError,
+                ) as err:
+                    # register errors in results and verify raise
+                    if self._utrack.raise_or_continue(err):
+                        raise EnvoyCommunicationError(self._utrack.err_msg) from err
 
                 except (Exception, CancelledError) as err:
-                    # only to register error in updater last result
-                    update_result.update(
-                        {"error": (_msg := f"{type(err).__name__} {err!s}")}
-                    )
-                    track_updater.update({"error": _msg, "status": "error"})
+                    # always raise, register error in updater last result
+                    self._utrack.raise_or_continue(err)
                     raise
 
                 finally:
-                    request_on_deadline.reset(token_on_deadline)
-                    request_deadline.reset(token_deadline)
-                    request_max_delay.reset(token_max_delay)
-                    request_max_attempts.reset(token_max_attempts)
+                    self._utrack.loop_cleanup()
 
-                # update coverage/progress for updaters
-                self._request_continue_result = int(
-                    round(100 * (updaters_successful) / updaters_count, 0)
-                )
-                update_result.update({"coverage": self._request_continue_result})
+                if self._utrack.loop_exit():
+                    # update status as one more updater is done
+                    # in continue_update with limit_update_to_delay
+                    # mode check time and break if expired
+                    break
 
-                # update individual updater result
-                done_at = time.monotonic()
-                result = (
-                    f"{updaters_count_log}, "
-                    + f"done after {round(done_at - previous_done_at, 1)}/{round(done_at - update_start, 1)}, "
-                    + f"result: {self._request_continue_result}"
-                )
-                previous_done_at = done_at
-                time_info = f", max_delay {max_delay_used}"
-                track_updater.update({"log": f"{result}{time_info}"})
-
-                if continue_request:
-                    # if we're here no error or a timeout in continue_update mode
-                    # check if deadline passed on this
-                    time_left = dead_line - done_at
-                    time_info = (
-                        f", max_delay {max_delay_used}, timeouts {updaters_timed_out}"
-                    )
-                    if update_on_deadline:
-                        time_info = f", time left: {round(time_left, 1)} of {max_delay_used}, timeouts {updaters_timed_out}"
-                    _LOGGER.debug(
-                        "Update by %s, %s", updater_name, f"{result}{time_info}"
-                    )
-                    track_updater.update({"log": f"{result}{time_info}"})
-
-                    # raise if on deadline, no time left and not all updaters are done.
-                    if (
-                        (updaters_started < updaters_count)
-                        and update_on_deadline
-                        and (time_left <= 0)
-                    ):
-                        dead_lined = (
-                            f"Update deadline reached, updater count: {updaters_count}, "
-                            + f"started: {updaters_started} of which with "
-                            + f"success: {updaters_successful}, "
-                            + f"time-outs: {updaters_timed_out}"
-                        )
-                        update_result.update({"error": dead_lined})
-                        break
-
-            # Coverage reports percent of updaters with success
-            update_result.update({"coverage": self._request_continue_result})
-
-            # raise if all tried updaters timed-out
-            if updaters_count and updaters_timed_out == updaters_started:
-                _msg = (
-                    dead_lined
-                    if bool(dead_lined)
-                    else (
-                        f"Timeout for all tried updaters ({updaters_timed_out} of {updaters_count})"
-                    )
-                )
-                update_result.update({"error": _msg})
-                raise EnvoyCommunicationError(_msg)
-
-            # Report success if no updaters had error
-            # in continue_update mode report partial success if at least 1 updaters did not have error
-            success = updaters_started > 0 and updaters_successful == updaters_count
-            partial = not success and updaters_successful > 0
-
-            # backward compatible, no updaters was never raised and updated data
-            if not updaters_count:
-                update_result.update({"error": "No updaters registered"})
-                self._update_failure_history.append(update_result)
-                _LOGGER.warning("No updaters registered")
+            if not self._utrack.loop_evaluate():
+                # all updaters done, raise if all updaters timed out
+                raise EnvoyCommunicationError(self._utrack.err_msg)
 
             self._validate_update(data)
 
-            update_result.update({"success": success, "partial": partial})
-
-            # signal partial update as error with update
-            # results and collected data.
-            if not success and partial:
-                # make sure we have an error registered
-                if "error" not in update_result:
-                    update_result.update(
-                        {
-                            "error": (
-                                "Partial update, "
-                                + f"updater count: {updaters_count}, "
-                                + f"started: {updaters_started} of which with "
-                                + f"success: {updaters_successful}, "
-                                + f"time-outs: {updaters_timed_out}"
-                            )
-                        }
-                    )
+            if not self._utrack.end():
+                # evaluate overall status, raise if in continue_update
+                # mode and only partial data
                 raise EnvoyPartialUpdate(
                     "Partial update, not all data was updated.",
                     self.last_update_result,
@@ -1369,10 +1192,430 @@ class Envoy:
 
         except (Exception, CancelledError):
             # only to append update result to failure history
-            self._update_failure_history.append(update_result)
+            self._utrack.abort()
             raise
 
         return data
+
+    class _update_tracker:
+        """
+        Class to let :py:meth:`~pyenphase.Envoy.update` method track results.
+
+        Collects timing, error and progress information on an update call.
+        Keeps results of last 60 calls and results of last 120 calls. These
+        are available through :py:meth:`~pyenphase.Envoy.diagnostics` with
+        the `update_history` and `update_failure_history`. The last call
+        results are accessible using :py:meth:`~pyenphase.Envoy.last_update_status`.
+
+        _update_tracker is a matching model to update, they have similar
+        stages. Update drives _update_tracker with each step it takes by
+        using the _update_tracker calls. These calls trigger _update_tracker
+        to collect the data for the stage. _update_tracker does not raise errors,
+        but has calls that update uses to evaluate if an error should be raised.
+        _update_tracker does the evaluation of the continue_update state. The
+        results of that evaluation may signal update to raise.
+
+        :param envoy: the Envoy class instance to access parent data
+        """
+
+        def __init__(self, envoy: Any):
+            self._envoy: Envoy = envoy
+            self._failure_history: deque[dict[str, Any]] = deque(
+                maxlen=UPDATE_FAILURE_HISTORY_SIZE
+            )
+            self._history: deque[dict[str, Any]] = deque(maxlen=UPDATE_HISTORY_SIZE)
+            self._update_result: dict[str, Any] = {}
+
+            self.max_delay: int | float
+            self.max_attempts: int = 0
+            self.continue_update: bool = False
+            self.update_on_deadline: bool = False
+            self.coverage: int = 0
+
+            self.update_start: float = 0
+            self.previous_done_at: float = 0
+            self.dead_line: int | float = 0
+            self.dead_lined: str = ""
+            self.updaters_count = 0
+            self.updaters_started = 0
+            self.updaters_successful = 0
+            self.updaters_timed_out = 0
+
+            self._token_on_deadline: Token[Any]
+            self._token_deadline: Token[Any]
+            self._token_max_delay: Token[Any]
+            self._token_max_attempts: Token[Any]
+            self._track_updater: dict[str, Any] = {}
+            self._updater: str = ""
+
+            self.done_at: float = 0
+
+            self.success: bool = False
+            self.partial: bool = False
+            self.all_timed_out: bool = False
+
+        @property
+        def update_history(self) -> list[dict[str, Any]]:
+            """
+            Return last 60 :py:meth:`~pyenphase.Envoy.update` call
+            results. See :py:meth:`~pyenphase.Envoy.last_update_status`
+            for description of data returned for each entry. The list
+            starts fresh at each Envoy instantiation. If the list
+            size exceeds 60, results of oldest call is dropped.
+
+            :return: list with update results
+            """
+            return deepcopy(list(self._history))
+
+        @property
+        def failure_history(self) -> list[dict[str, Any]]:
+            """
+            Return last 120 failed :py:meth:`~pyenphase.Envoy.update` call
+            results. See :py:meth:`~pyenphase.Envoy.last_update_status`
+            for description of data returned for each entry. The list
+            starts fresh at each Envoy instantiation. If the list
+            size exceeds 120, results of oldest call is dropped.
+
+            :return: list with update results
+            """
+            return deepcopy(list(self._failure_history))
+
+        def start(
+            self,
+            *,
+            max_delay: int | None = None,
+            max_attempts: int | None = None,
+            continue_update: bool | None = None,
+            limit_update_to_delay: bool | None = None,
+        ) -> None:
+            """
+            Initialize tracking of a new update call.
+
+            - Set the overrides for the retry_policy settings
+            - Initializes the result stores and starting values
+
+            Updates passes its override params when calling it at the start
+
+            :param max_delay: optional, one time override value in seconds for max_delay setting.
+            :param max_attempts: optional, one time override value for max_attempts setting.
+            :param continue_update: optional,  one time override for continue_update mode use.
+            :param limit_update_to_delay: optional, one time override for limit_update_to_delay mode use.
+                Only effective if continue_update is enabled.
+            """
+            # collect retry policy values to use
+            self.max_delay = (
+                self._envoy._request_max_delay if max_delay is None else max_delay
+            )
+            self.max_attempts = (
+                self._envoy._request_max_attempts
+                if max_attempts is None
+                else max_attempts
+            )
+            self.continue_update = (
+                self._envoy._request_continue_update
+                if continue_update is None
+                else continue_update
+            )
+            self.update_on_deadline = (
+                self._envoy._limit_update_to_delay
+                if limit_update_to_delay is None
+                else limit_update_to_delay
+            )
+            # start new resilts store
+            self.update_result: dict[str, Any] = {
+                "success": False,
+                "partial": False,
+                "coverage": 0,
+                "started": time.time(),
+                "continue_update": self.continue_update,
+                "updaters": {},
+                "settings": self._envoy.set_retry_policy(),
+            }
+            # add overrides to the settings information
+            self.update_result["settings"].update(
+                {
+                    RetryElements.TIMEOUT.value: client_timeout_as_dict(
+                        self._envoy._timeout
+                    ),
+                    RetryElements.MAX_ATTEMPTS.value: self.max_attempts,
+                    RetryElements.MAX_DELAY.value: self.max_delay,
+                    RetryElements.CONTINUE_UPDATE.value: self.continue_update,
+                    RetryElements.LIMIT_UPDATE_TO_DELAY.value: self.update_on_deadline,
+                }
+            )
+            # add new entry to update history buffer
+            self._history.append(self.update_result)
+            # preset to start values
+            self.coverage = 0
+            self.success = False
+            self.partial = False
+            self.all_timed_out = False
+
+        def updater_loop_prep(self) -> None:
+            """
+            Prepare collection starting values. This
+            parts executes after any Probe is done so
+            count of updaters is established.
+
+            """
+            self.update_start = self.previous_done_at = time.monotonic()
+            self.dead_line = self.max_delay + self.update_start
+            self.dead_lined = ""
+            self.updaters_count = len(self._envoy._updaters)
+            self.updaters_started = 0
+            self.updaters_successful = 0
+            self.updaters_timed_out = 0
+            # initial not-started for each updater
+            self.update_result["updaters"].update(
+                {
+                    type(updater).__name__: {
+                        "status": "not-started",
+                        "log": "not-started",
+                    }
+                    for updater in self._envoy._updaters
+                }
+            )
+
+        def updater_start(self, updater: EnvoyUpdater) -> None:
+            """
+            Register updater as tracked one to be started, right before it's update is called.
+
+            :param updater: updater that will be called
+            """
+            self._updater = type(updater).__name__
+
+            # prepare the contextVars that will pass the retry policy
+            # settings to request method. It's the updater that calls
+            # request, not us, so we use contectVars.
+            self._token_on_deadline = request_on_deadline.set(
+                self.continue_update and self.update_on_deadline
+            )
+            self._token_deadline = request_deadline.set(
+                self.dead_line
+                if (self.continue_update and self.update_on_deadline)
+                else 0
+            )
+            self._token_max_delay = request_max_delay.set(self.max_delay)
+            self._token_max_attempts = request_max_attempts.set(self.max_attempts)
+
+            # track this one from here on
+            self.track_updater = self.update_result["updaters"][self._updater]
+            self.updaters_started += 1
+            self.track_updater.update(
+                {"log": f"{self._updaters_count_log}", "status": "started"}
+            )
+
+        def updater_done(self) -> None:
+            """Register active updater as successfully done."""
+            self.updaters_successful += 1
+            self.track_updater.update(
+                {"log": f"{self._updaters_count_log}", "status": "done"}
+            )
+
+        def raise_or_continue(self, err: BaseException) -> bool:
+            """
+            Evaluate error, confirm error should raise or not.
+
+            In default, non continue_update, mode, all errors
+            should raise. When in continue_update mode, timeouts
+            may be ignored and not raised.
+
+            Record error information in update status.
+
+            :param err: error caught that needs to be evaluated
+            :return: True to raise and False to continue
+            """
+            should_raise: bool = False
+            if isinstance(err, EnvoyDeadlineExceeded):
+                # signal from request it found time expired
+                # at start of a request. This may occur if
+                # an updater uses multiple request and one is slow
+                # or an updater runs late in series were timeouts
+                # happened already.
+                self.updaters_timed_out += 1
+                error = f"{type(err).__name__} {err!s}"
+                status = "deadline"
+            elif isinstance(err, TimeoutError):
+                # timeout reraised by request after retries
+                # are exhausted by attempts or time
+                self.updaters_timed_out += 1
+                error = f"Timeout {err!s}"
+                status = "timeout"
+            elif isinstance(err, aiohttp.ClientError):
+                # clienterror reraised by request after retries
+                # are exhauseted by attempts or time
+                error = f"aiohttp ClientError {err!s}"
+                status = "error"
+                should_raise = True
+            else:
+                # any other error to register and reraise
+                error = f"{type(err).__name__} {err!s}"
+                status = "error"
+                should_raise = True
+            # update the updater results
+            self.track_updater.update(
+                {
+                    "status": status,
+                    "error": error,
+                    "log": f"failed, {self._result}",
+                }
+            )
+            # update overall results
+            self.update_result.update({"error": error})
+
+            # signal raise if not in continue_update mode
+            # or if error must raise anyhow
+            if not self.continue_update or should_raise:
+                self.update_result.update({"error": error})
+                return True
+
+            return False
+
+        def loop_cleanup(self) -> None:
+            """Cleanup in finally stage of try inside loop."""
+            # reset contextVars set in loop prep
+            request_on_deadline.reset(self._token_on_deadline)
+            request_deadline.reset(self._token_deadline)
+            request_max_delay.reset(self._token_max_delay)
+            request_max_attempts.reset(self._token_max_attempts)
+
+        def loop_exit(self) -> bool:
+            """
+            Evaluate time left at the end of an updater loop.
+            Update status as this is at updater.update completion.
+
+            :return: True to break from updater loop, False if not
+            """
+            # coverage is percentage of successful updaters
+            self.coverage = int(
+                round(100 * (self.updaters_successful) / self.updaters_count, 0)
+            )
+            self.update_result.update({"coverage": self.coverage})
+
+            self.done_at = time.monotonic()
+            result = f"done, {self._result}"
+            self.previous_done_at = self.done_at
+            time_left = self.dead_line - self.done_at
+            time_info = f", max_delay {self.max_delay}"
+
+            if not self.continue_update:
+                # if not in continue_update mode ignore this
+                self.track_updater.update({"log": f"{result}{time_info}"})
+                return False
+
+            if self.update_on_deadline:
+                time_info = f", time left: {round(time_left, 1)} of {self.max_delay}"
+            _LOGGER.debug("Update by %s, %s", self._updater, f"{result}{time_info}")
+            self.track_updater.update({"log": f"{result}{time_info}"})
+
+            # force break from loop if on deadline,
+            # no time left and not all updaters are done.
+            if (
+                (self.updaters_started < self.updaters_count)
+                and self.update_on_deadline
+                and (time_left <= 0)
+            ):
+                self.dead_lined = "Update deadline reached, " + self._updaters_count_log
+                self.update_result.update({"error": self.dead_lined})
+                # signal to break from loop
+                return True
+
+            return False
+
+        def loop_evaluate(self) -> bool:
+            """
+            Once all updaters are done evaluate if it was successful.
+
+            :return: TRue if success, False if all failed
+            """
+            self.success = (
+                self.updaters_started > 0
+                and self.updaters_successful == self.updaters_count
+            )
+            self.partial = (
+                not self.success
+                and self.updaters_successful > 0
+                and self.continue_update
+            )
+            self.all_timed_out = (
+                self.updaters_count > 0
+                and self.updaters_timed_out == self.updaters_started
+            )
+
+            # backward compatible, no updaters was never raised and updated data
+            # warn and add as failed result, but do not raise
+            if not self.updaters_count:
+                self.update_result.update({"error": "No updaters registered"})
+                self.abort()
+                _LOGGER.warning("No updaters registered")
+
+            # if all updaters timed out signal to raise EnvoyCommunicationError
+            if self.all_timed_out:
+                _msg = (
+                    # use dead_lined message if it happened and loop was exited early
+                    self.dead_lined
+                    if bool(self.dead_lined)
+                    else (
+                        f"Timeout for all tried updaters ({self.updaters_timed_out} of {self.updaters_count})"
+                    )
+                )
+                self.update_result.update({"error": _msg})
+                return False
+            return True
+
+        def end(self) -> bool:
+            """
+            End of update run, check for partial data to signal. This is
+            after _validate_update.
+
+            :return: true if all ok, false if not success and partial data
+            """
+            self.update_result.update(
+                {"success": self.success, "partial": self.partial}
+            )
+            return not (not self.success and self.partial)
+
+        @property
+        def _updaters_count_log(self) -> str:
+            return (
+                f"updater count: {self.updaters_count}, "
+                + f"started: {self.updaters_started} of which "
+                + f"success: {self.updaters_successful}, "
+                + f"time-outs: {self.updaters_timed_out}"
+            )
+
+        @property
+        def _result(self) -> str:
+            return (
+                "took: "
+                + f"{round(self.done_at - self.previous_done_at, 1)}/"
+                + f"{round(self.done_at - self.update_start, 1)}, "
+                + f"result: {self.coverage}, "
+                + self._updaters_count_log
+            )
+
+        @property
+        def err_msg(self) -> str:
+            return self.update_result.get("error", "")
+
+        def err(
+            self, message: str | None = None, err: BaseException | None = None
+        ) -> None:
+            print(f"*** err {message} {err!s}")
+            self.update_result.update(
+                {
+                    "error": (
+                        f"{message or ''}"
+                        + ("" if err is None else f" {type(err).__name__} {err!s}")
+                    )
+                    .replace("  ", " ")
+                    .strip(),
+                }
+            )
+
+        def abort(self) -> None:
+            print("*** abort.")
+            self._failure_history.append(self.update_result)
 
     @property
     def last_update_result(self) -> dict[str, Any]:
@@ -1421,7 +1664,7 @@ class Envoy:
 
         :return: dict
         """
-        return deepcopy(self._update_result)
+        return deepcopy(self._utrack.update_result)
 
     @property
     def diagnostics(self) -> dict[str, Any]:
@@ -1440,8 +1683,8 @@ class Envoy:
         :return: dict with various diagnostics data
         """
         return {
-            "update_history": deepcopy(list(self._update_history)),
-            "update_failure_history": deepcopy(list(self._update_failure_history)),
+            "update_history": self._utrack.update_history,
+            "update_failure_history": self._utrack.failure_history,
         }
 
     def merge_data(self, merge_data: EnvoyData) -> EnvoyData:

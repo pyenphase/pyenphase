@@ -808,9 +808,6 @@ async def test_retry_policy_with_continue_update(
     await envoy.probe()
     data = await envoy.update()
 
-    print(f"\n{envoy.last_update_result}")
-    print(f"\n{envoy.last_request_statistics}")
-
     assert envoy.last_update_result["coverage"] == 100
     assert envoy.last_update_result["success"]
     assert not envoy.last_update_result["continue_update"]
@@ -993,8 +990,8 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 25
     assert envoy.last_update_result["error"] == "OSError Test production OSError"
 
-    assert len(envoy._update_history) == HISTORY_SIZE
-    assert len(envoy._update_failure_history) == FAILURE_SIZE
+    assert len(envoy.diagnostics["update_history"]) == HISTORY_SIZE
+    assert len(envoy.diagnostics["update_failure_history"]) == FAILURE_SIZE
     assert client_timeout_as_dict(None) is None
     assert client_timeout_as_dict(45.0) == 45.0
 
@@ -1163,7 +1160,7 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["coverage"] == 0
     assert (
         envoy.last_update_result["error"]
-        == "Update deadline reached, updater count: 4, started: 1 of which with success: 0, time-outs: 1"
+        == "Update deadline reached, updater count: 4, started: 1 of which success: 0, time-outs: 1"
     )
     assert (
         envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"]
@@ -1227,7 +1224,7 @@ async def test_retry_policy_with_continue_update(
     # second updater failing, first should be done, second deadline
     assert (
         envoy.last_update_result["error"]
-        == "Update deadline reached, updater count: 4, started: 2 of which with success: 1, time-outs: 1"
+        == "Update deadline reached, updater count: 4, started: 2 of which success: 1, time-outs: 1"
     )
     assert (
         envoy.last_update_result["updaters"]["EnvoyMetersUpdater"]["status"] == "done"
@@ -1246,7 +1243,7 @@ async def test_retry_policy_with_continue_update(
 
     assert (
         envoy.last_update_result["error"]
-        == "Update deadline reached, updater count: 4, started: 2 of which with success: 1, time-outs: 1"
+        == "Update deadline reached, updater count: 4, started: 2 of which success: 1, time-outs: 1"
     )
 
     stats = envoy.last_request_statistics
@@ -1288,7 +1285,7 @@ async def test_retry_policy_with_continue_update(
         ),
         pytest.raises(
             EnvoyCommunicationError,
-            match="Deadline passed test deadline passed in non continue mode",
+            match="EnvoyDeadlineExceeded test deadline passed in non continue mode",
         ),
     ):
         data = await envoy.update()

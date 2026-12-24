@@ -5,7 +5,7 @@
   :members:
   :undoc-members:
   :show-inheritance:
-  :private-members: _json_request, _request
+  :private-members: _json_request, _request, _update_tracker
   :member-order: alphabetical
   :class-doc-from: init
 ```
