@@ -30,9 +30,7 @@ class EnvoyDeviceDataInvertersUpdater(EnvoyUpdater):
             and "sn" in inverter
         }
 
-    async def _all_inverters_present(
-        self, filtered_inverters: dict[str, Any]
-    ) -> bool:
+    async def _all_inverters_present(self, filtered_inverters: dict[str, Any]) -> bool:
         """Verify all solar inverters from v1 endpoint are present in device_data."""
         try:
             v1_inverters: list[dict[str, Any]] = await self._json_probe_request(
