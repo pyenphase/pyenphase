@@ -149,8 +149,24 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
 
     async def update(self, envoy_data: EnvoyData) -> None:
         """Update the generator data if supported."""
+        generator_config_data: dict[str, Any] = await self._json_request(URL_GEN_CONFIG)
+
         if self._generator_available:
             generator_data: dict[str, Any] = await self._json_request(URL_GENERATOR)
+
+        if self._gen_schedule_available:
+            generator_schedule_data: dict[str, Any] = await self._json_request(
+                URL_GEN_SCHEDULE
+            )
+
+        if self._gen_mode_available:
+            generator_mode_data: dict[str, Any] = await self._json_request(URL_GEN_MODE)
+
+        # all data collected now update envoy_data
+
+        envoy_data.raw[URL_GEN_CONFIG] = generator_config_data
+
+        if self._generator_available:
             envoy_data.raw[URL_GENERATOR] = generator_data
             try:
                 envoy_data.generator = EnvoyGenerator.from_api(generator_data)
@@ -164,8 +180,6 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
                 else:
                     _LOGGER.debug("Generator returned error %s %s.", URL_GENERATOR, err)
 
-        generator_config_data: dict[str, Any] = await self._json_request(URL_GEN_CONFIG)
-        envoy_data.raw[URL_GEN_CONFIG] = generator_config_data
         try:
             envoy_data.generator_config = EnvoyGeneratorConfig.from_api(
                 generator_config_data
@@ -183,9 +197,6 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
                 )
 
         if self._gen_schedule_available:
-            generator_schedule_data: dict[str, Any] = await self._json_request(
-                URL_GEN_SCHEDULE
-            )
             envoy_data.raw[URL_GEN_SCHEDULE] = generator_schedule_data
             try:
                 envoy_data.generator_schedule = EnvoyGeneratorSchedule.from_api(
@@ -208,7 +219,6 @@ class EnvoyGeneratorUpdater(EnvoyUpdater):
                     )
 
         if self._gen_mode_available:
-            generator_mode_data: dict[str, Any] = await self._json_request(URL_GEN_MODE)
             envoy_data.raw[URL_GEN_MODE] = generator_mode_data
             try:
                 envoy_data.generator_mode = EnvoyGeneratorMode.from_api(

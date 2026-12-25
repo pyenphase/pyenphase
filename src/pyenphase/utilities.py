@@ -87,3 +87,18 @@ def safe_error_description(err: BaseException) -> str:
     Args[0] is included in the text if present and should not contain any serial.
     """
     return f"{type(err).__name__}({err.args[0] if err.args else ''})"
+
+
+def client_timeout_as_dict(
+    timeout: aiohttp.ClientTimeout | float | None,
+) -> dict[str, Any] | float | None:
+    """Timeout as dict for logger serializations."""
+    if isinstance(timeout, aiohttp.ClientTimeout):
+        return {
+            "total": timeout.total,
+            "connect": timeout.connect,
+            "sock_read": timeout.sock_read,
+            "sock_connect": timeout.sock_connect,
+            "ceil_threshold": timeout.ceil_threshold,
+        }
+    return timeout

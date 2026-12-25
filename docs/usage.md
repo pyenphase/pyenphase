@@ -23,6 +23,7 @@ usage_authentication
 envoy_options
 requests
 client
+usage_retry_policy
 advanced
 
 ```
