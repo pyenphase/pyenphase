@@ -5,7 +5,7 @@
   :members:
   :undoc-members:
   :show-inheritance:
-  :private-members: _json_request, _request, _update_tracker
+  :private-members: _json_request, _request,
   :member-order: alphabetical
   :class-doc-from: init
 ```
@@ -39,6 +39,15 @@
 
 ```{eval-rst}
 .. autoclass:: pyenphase.firmware.EnvoyFirmware
+  :members:
+  :undoc-members:
+  :show-inheritance:
+  :member-order: alphabetical
+  :class-doc-from: init
+```
+
+```{eval-rst}
+.. autoclass:: pyenphase.update_tracker.EnvoyUpdateTracker
   :members:
   :undoc-members:
   :show-inheritance:
