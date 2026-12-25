@@ -416,7 +416,7 @@ async def test_cons_is_not_net_full_phase_cov(
     )
     assert data.system_consumption_phases[PhaseNames.PHASE_2].watts_now == 27000  # type: ignore
 
-    # run test with single phase active, should skip phase part
+    # run test with single phase active, should have single phase also
     meter_json: Any = await load_json_fixture(version, "ivp_meters")
     meter_json[0]["phaseCount"] = 1
     meter_json[1]["phaseCount"] = 1
@@ -440,6 +440,14 @@ async def test_cons_is_not_net_full_phase_cov(
         data.system_consumption.watts_now
         == data.system_net_consumption.watts_now + data.system_production.watts_now
     )
-    assert data.system_consumption_phases is None
-    assert data.system_net_consumption_phases is None
-    assert data.system_production_phases is None
+    assert data.system_consumption_phases
+    assert data.system_net_consumption_phases
+    assert data.system_production_phases
+    assert len(data.system_consumption_phases) == 1
+    assert len(data.system_net_consumption_phases) == 1
+    assert len(data.system_production_phases) == 1
+    assert (
+        data.system_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        == data.system_net_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        + data.system_production_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+    )

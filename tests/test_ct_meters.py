@@ -839,13 +839,9 @@ async def test_current_transformers(
         assert ctdata.metering_status == meter["meteringStatus"]
         assert ctdata.status_flags == meter.get("statusFlags")
 
-        # test phase data, if phase count is <=1 no phase data should be present
-        multiple_phases = bool(envoy.phase_count > 1)
-        phase_data_len_equals_count = bool(
-            len(data.ctmeters_phases.get(cttype, {})) == envoy.phase_count
-        )
-        assert multiple_phases == phase_data_len_equals_count
-        for i in range(0, envoy.phase_count if envoy.phase_count > 1 else 0):
+        # test phase data, even if 1 phase only, phase data should be present
+        assert len(data.ctmeters_phases.get(cttype, {})) == envoy.phase_count
+        for i in range(0, envoy.phase_count):
             phase_data: Any = jsonpath.findall(
                 f"[?(@.eid=={meter['eid']})]['channels'][*]", meter_data_json
             )[i]

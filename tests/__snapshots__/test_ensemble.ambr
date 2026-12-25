@@ -11268,6 +11268,42 @@
       }),
     }),
     'ctmeters_phases': dict({
+      'net-consumption': dict({
+        <PhaseNames.PHASE_1: 'L1'>: dict({
+          'active_power': -36,
+          'current': 2.745,
+          'eid': 1778385425,
+          'energy_delivered': 3738205,
+          'energy_received': 1776769,
+          'frequency': 50.0,
+          'measurement_type': 'net-consumption',
+          'metering_status': 'normal',
+          'power_factor': -0.06,
+          'state': 'enabled',
+          'status_flags': list([
+          ]),
+          'timestamp': 1693745133,
+          'voltage': 235.201,
+        }),
+      }),
+      'production': dict({
+        <PhaseNames.PHASE_1: 'L1'>: dict({
+          'active_power': 489,
+          'current': 2.169,
+          'eid': 1778385169,
+          'energy_delivered': 3183794,
+          'energy_received': 8852,
+          'frequency': 50.0,
+          'measurement_type': 'production',
+          'metering_status': 'normal',
+          'power_factor': 0.957,
+          'state': 'enabled',
+          'status_flags': list([
+          ]),
+          'timestamp': 1693745133,
+          'voltage': 235.236,
+        }),
+      }),
     }),
     'dry_contact_settings': dict({
     }),
@@ -13056,6 +13092,42 @@
       }),
     }),
     'ctmeters_phases': dict({
+      'net-consumption': dict({
+        <PhaseNames.PHASE_1: 'L1'>: dict({
+          'active_power': 522,
+          'current': 3.138,
+          'eid': 1778385425,
+          'energy_delivered': 2404339,
+          'energy_received': 1125590,
+          'frequency': 50.0,
+          'measurement_type': 'net-consumption',
+          'metering_status': 'normal',
+          'power_factor': 0.706,
+          'state': 'enabled',
+          'status_flags': list([
+          ]),
+          'timestamp': 1695769632,
+          'voltage': 238.282,
+        }),
+      }),
+      'production': dict({
+        <PhaseNames.PHASE_1: 'L1'>: dict({
+          'active_power': -1,
+          'current': 0.386,
+          'eid': 1778385169,
+          'energy_delivered': 2432970,
+          'energy_received': 1795,
+          'frequency': 50.0,
+          'measurement_type': 'production',
+          'metering_status': 'normal',
+          'power_factor': 0.0,
+          'state': 'enabled',
+          'status_flags': list([
+          ]),
+          'timestamp': 1695769632,
+          'voltage': 238.524,
+        }),
+      }),
     }),
     'dry_contact_settings': dict({
     }),
@@ -22117,6 +22189,42 @@
       }),
     }),
     'ctmeters_phases': dict({
+      'net-consumption': dict({
+        <PhaseNames.PHASE_1: 'L1'>: dict({
+          'active_power': 199,
+          'current': 4.066,
+          'eid': 1778385425,
+          'energy_delivered': 648203,
+          'energy_received': 883900,
+          'frequency': 50.062,
+          'measurement_type': 'net-consumption',
+          'metering_status': 'normal',
+          'power_factor': 0.14,
+          'state': 'enabled',
+          'status_flags': list([
+          ]),
+          'timestamp': 1748577049,
+          'voltage': 244.228,
+        }),
+      }),
+      'production': dict({
+        <PhaseNames.PHASE_1: 'L1'>: dict({
+          'active_power': 807,
+          'current': 5.299,
+          'eid': 1778385169,
+          'energy_delivered': 1243812,
+          'energy_received': 12,
+          'frequency': 50.062,
+          'measurement_type': 'production',
+          'metering_status': 'normal',
+          'power_factor': 0.654,
+          'state': 'enabled',
+          'status_flags': list([
+          ]),
+          'timestamp': 1748577049,
+          'voltage': 244.062,
+        }),
+      }),
     }),
     'dry_contact_settings': dict({
       'NC1': dict({
