@@ -1,6 +1,147 @@
 # CHANGELOG
 
 
+## v6.1.1 (2026-12-25)
+
+### Bug Fixes
+
+- Verify missing inverters before disabling device_data at deviceDataLimit
+  ([#574](https://github.com/pyenphase/pyenphase/pull/574),
+  [`8964859`](https://github.com/pyenphase/pyenphase/commit/896485966dfc79961bf362a725eca763777c3156))
+
+### Chores
+
+- Require Python 3.12 and test 3.12 to 3.15
+  ([#562](https://github.com/pyenphase/pyenphase/pull/562),
+  [`783d9e7`](https://github.com/pyenphase/pyenphase/commit/783d9e78fd7000fcce5c2d16c74b155c16510d0e))
+
+- **ci**: Bump browniebroke/hacktoberfest-labeler-action
+  ([#554](https://github.com/pyenphase/pyenphase/pull/554),
+  [`b3039e2`](https://github.com/pyenphase/pyenphase/commit/b3039e2ce6880d60e892271e184193cad72327af))
+
+- **ci**: Bump browniebroke/hacktoberfest-labeler-action from 2.7.0 to 3.0.0 in the github-actions
+  group ([#554](https://github.com/pyenphase/pyenphase/pull/554),
+  [`b3039e2`](https://github.com/pyenphase/pyenphase/commit/b3039e2ce6880d60e892271e184193cad72327af))
+
+- **deps**: Bump lxml from 6.1.3 to 6.2.1 ([#558](https://github.com/pyenphase/pyenphase/pull/558),
+  [`784dfc5`](https://github.com/pyenphase/pyenphase/commit/784dfc50b546a54937c3032f404c9d88b2dc91fe))
+
+- **deps-dev**: Bump filelock from 4.2.1 to 4.3.0
+  ([#557](https://github.com/pyenphase/pyenphase/pull/557),
+  [`5d071b4`](https://github.com/pyenphase/pyenphase/commit/5d071b4cdcf99b65f87e6aa7a4d6782bbe6dc4aa))
+
+- **deps-dev**: Bump myst-parser from 4.0.1 to 5.1.0
+  ([#541](https://github.com/pyenphase/pyenphase/pull/541),
+  [`1aee7da`](https://github.com/pyenphase/pyenphase/commit/1aee7da6022805cd54081cf6e205baab7d5574c8))
+
+- **deps-dev**: Bump myst-parser from 5.1.0 to 5.2.0
+  ([#546](https://github.com/pyenphase/pyenphase/pull/546),
+  [`531f725`](https://github.com/pyenphase/pyenphase/commit/531f725fdc568e98d63665f98c20a7c825886f26))
+
+- **deps-dev**: Bump myst-parser from 5.2.0 to 5.2.1
+  ([#569](https://github.com/pyenphase/pyenphase/pull/569),
+  [`07a33fb`](https://github.com/pyenphase/pyenphase/commit/07a33fb81da76f80c7c47460e271b29786c6d43d))
+
+- **deps-dev**: Bump pre-commit from 4.6.2 to 4.7.0
+  ([#540](https://github.com/pyenphase/pyenphase/pull/540),
+  [`4eb0c7e`](https://github.com/pyenphase/pyenphase/commit/4eb0c7e6b264c348a934307290f1e5ca6736e384))
+
+- **deps-dev**: Bump pytest-asyncio from 1.4.1 to 1.4.1.post1
+  ([#538](https://github.com/pyenphase/pyenphase/pull/538),
+  [`48522c8`](https://github.com/pyenphase/pyenphase/commit/48522c847f91d54c276f63f07df6961413f79041))
+
+- **deps-dev**: Bump pytest-asyncio from 1.4.1.post1 to 1.5.0
+  ([#544](https://github.com/pyenphase/pyenphase/pull/544),
+  [`5bd5dfa`](https://github.com/pyenphase/pyenphase/commit/5bd5dfa7abc0cbc92bf49242d164ebfccead8eb7))
+
+- **deps-dev**: Bump python-jsonpath from 2.2.2 to 2.3.0
+  ([#552](https://github.com/pyenphase/pyenphase/pull/552),
+  [`244dcf5`](https://github.com/pyenphase/pyenphase/commit/244dcf5e54fc1d45c947efaa44bc335a3f326f55))
+
+- **deps-dev**: Bump python-jsonpath from 2.3.0 to 2.4.0
+  ([#566](https://github.com/pyenphase/pyenphase/pull/566),
+  [`aa37971`](https://github.com/pyenphase/pyenphase/commit/aa3797182d94ba69bc2e0cee6613c8906e21c897))
+
+- **deps-dev**: Bump python-jsonpath from 2.4.0 to 2.4.1
+  ([#571](https://github.com/pyenphase/pyenphase/pull/571),
+  [`036ffde`](https://github.com/pyenphase/pyenphase/commit/036ffde6e8fe7fdd530cac2e56bd357af22d6c67))
+
+- **deps-dev**: Bump sphinx from 9.0.4 to 9.1.1
+  ([#567](https://github.com/pyenphase/pyenphase/pull/567),
+  [`e58e5ab`](https://github.com/pyenphase/pyenphase/commit/e58e5abcf19cf19dddcaf40ed9e6dfd4c21ac9cf))
+
+- **deps-dev**: Bump sphinx-autodoc-typehints from 3.0.1 to 3.6.1
+  ([#539](https://github.com/pyenphase/pyenphase/pull/539),
+  [`bfdade4`](https://github.com/pyenphase/pyenphase/commit/bfdade4a3dea523565f8b97c2c78c1a52c95e96b))
+
+- **deps-dev**: Bump sphinx-autodoc-typehints from 3.17.10 to 3.17.13
+  ([#570](https://github.com/pyenphase/pyenphase/pull/570),
+  [`aa53ac6`](https://github.com/pyenphase/pyenphase/commit/aa53ac63e2381f1d7aab386c4ab2031d307e28ff))
+
+- **deps-dev**: Bump sphinx-autodoc-typehints from 3.6.1 to 3.17.10
+  ([#565](https://github.com/pyenphase/pyenphase/pull/565),
+  [`c055f86`](https://github.com/pyenphase/pyenphase/commit/c055f86c26f6b7ab607b19a0a46af2ba7c8eb967))
+
+- **deps-dev**: Bump sphinx-rtd-theme from 3.1.0 to 3.1.1
+  ([#572](https://github.com/pyenphase/pyenphase/pull/572),
+  [`372fc56`](https://github.com/pyenphase/pyenphase/commit/372fc569fd523a0f8e2b8b660fdfbf59f80c82f1))
+
+- **deps-dev**: Bump syrupy from 6.1.1 to 7.0.0
+  ([#545](https://github.com/pyenphase/pyenphase/pull/545),
+  [`637290d`](https://github.com/pyenphase/pyenphase/commit/637290dcd6ee29b68d80c8dc618e9041790f6cec))
+
+- **deps-dev**: Bump syrupy from 7.0.0 to 7.0.2
+  ([#548](https://github.com/pyenphase/pyenphase/pull/548),
+  [`047e9d1`](https://github.com/pyenphase/pyenphase/commit/047e9d1f07e057e3511b1230c3da4eb13c40cef9))
+
+- **deps-dev**: Bump syrupy from 7.0.2 to 7.0.3
+  ([#551](https://github.com/pyenphase/pyenphase/pull/551),
+  [`6980a03`](https://github.com/pyenphase/pyenphase/commit/6980a03f64d165896dc13c2497f494e52e66cd33))
+
+- **deps-dev**: Bump syrupy from 7.0.3 to 7.0.4
+  ([#564](https://github.com/pyenphase/pyenphase/pull/564),
+  [`153125d`](https://github.com/pyenphase/pyenphase/commit/153125d4589247115e499a4cc7c5d1389caf001c))
+
+- **pre-commit.ci**: Auto fixes ([#574](https://github.com/pyenphase/pyenphase/pull/574),
+  [`8964859`](https://github.com/pyenphase/pyenphase/commit/896485966dfc79961bf362a725eca763777c3156))
+
+- **pre-commit.ci**: Pre-commit autoupdate ([#568](https://github.com/pyenphase/pyenphase/pull/568),
+  [`59168f9`](https://github.com/pyenphase/pyenphase/commit/59168f90e9e98332bafef16bcc2cb24763961c71))
+
+- **pre-commit.ci**: Pre-commit autoupdate ([#549](https://github.com/pyenphase/pyenphase/pull/549),
+  [`93b71bb`](https://github.com/pyenphase/pyenphase/commit/93b71bb999fc941b22b2561bca09cb8d9443ff54))
+
+- **pre-commit.ci**: Pre-commit autoupdate ([#547](https://github.com/pyenphase/pyenphase/pull/547),
+  [`fc236a9`](https://github.com/pyenphase/pyenphase/commit/fc236a9cb0276dd973f11ddc398080ab4b4ac3ed))
+
+- **pre-commit.ci**: Pre-commit autoupdate ([#542](https://github.com/pyenphase/pyenphase/pull/542),
+  [`ae631fe`](https://github.com/pyenphase/pyenphase/commit/ae631fee5860f566949a64b5dd827839536fa5cc))
+
+### Continuous Integration
+
+- Auto-merge non-major Dependabot PRs once CI passes
+  ([#561](https://github.com/pyenphase/pyenphase/pull/561),
+  [`62c3bcf`](https://github.com/pyenphase/pyenphase/commit/62c3bcfb09ae5f73dbb99153d97cb64ca8eae5ef))
+
+- Move PR title check into CI and drop pull_request_target
+  ([#560](https://github.com/pyenphase/pyenphase/pull/560),
+  [`0227d31`](https://github.com/pyenphase/pyenphase/commit/0227d31fa7e51cd119d990a979b6d994ed7ecb89))
+
+- Remove unused Issue Manager workflow ([#563](https://github.com/pyenphase/pyenphase/pull/563),
+  [`f434793`](https://github.com/pyenphase/pyenphase/commit/f434793fbf3b9f5a6d7d9fc04a7380f413717394))
+
+### Documentation
+
+- Refactor Ensemble data documentation ([#553](https://github.com/pyenphase/pyenphase/pull/553),
+  [`6f616b0`](https://github.com/pyenphase/pyenphase/commit/6f616b048b2aabb67f0418673a5a10c4bb5bbd76))
+
+- Refactor ensemble documentation ([#553](https://github.com/pyenphase/pyenphase/pull/553),
+  [`6f616b0`](https://github.com/pyenphase/pyenphase/commit/6f616b048b2aabb67f0418673a5a10c4bb5bbd76))
+
+- Refactor tariff data and known issues ([#555](https://github.com/pyenphase/pyenphase/pull/555),
+  [`62e0f16`](https://github.com/pyenphase/pyenphase/commit/62e0f16902257bf3bcca010a9441b991e033801b))
+
+
 ## v6.1.0 (2026-11-05)
 
 ### Chores
