@@ -83,8 +83,6 @@ def endpoint_fixture_file(endpoint: str) -> str:
     """Map endpoint to fixture file name."""
     if endpoint == "/production.json":
         return "production"
-    if endpoint == "/production.json?details=1":
-        return "production.json"
     return (
         endpoint[1:]
         .replace("/", "_")
@@ -313,12 +311,9 @@ async def prep_envoy(
         mock_aioresponse.get(url("/production"), status=404, repeat=True)
         # mock_aioresponse.get(url_http("/production"), status=404, repeat=True)
 
-    if "production.json" in files:
+    if "production.json_details_1" in files:
         try:
-            json_data = await load_json_fixture(version, "production.json")
-            mock_aioresponse.get(
-                url("/production.json"), status=200, payload=json_data, repeat=True
-            )
+            json_data = await load_json_fixture(version, "production.json_details_1")
             mock_aioresponse.get(
                 url("/production.json?details=1"),
                 status=200,
@@ -326,11 +321,34 @@ async def prep_envoy(
                 repeat=True,
             )
         except json.decoder.JSONDecodeError:
-            mock_aioresponse.get(url("/production.json"), status=404, repeat=True)
-            # mock_aioresponse.get(url_http("/production.json"), status=404, repeat=True)
             mock_aioresponse.get(
                 url("/production.json?details=1"), status=404, repeat=True
             )
+    elif "production.json" in files:
+        try:
+            json_data = await load_json_fixture(version, "production.json")
+            mock_aioresponse.get(
+                url("/production.json?details=1"),
+                status=200,
+                payload=json_data,
+                repeat=True,
+            )
+        except json.decoder.JSONDecodeError:
+            mock_aioresponse.get(
+                url("/production.json?details=1"), status=404, repeat=True
+            )
+    else:
+        mock_aioresponse.get(url("/production.json?details=1"), status=404, repeat=True)
+
+    if "production.json" in files:
+        try:
+            json_data = await load_json_fixture(version, "production.json")
+            mock_aioresponse.get(
+                url("/production.json"), status=200, payload=json_data, repeat=True
+            )
+        except json.decoder.JSONDecodeError:
+            mock_aioresponse.get(url("/production.json"), status=404, repeat=True)
+            # mock_aioresponse.get(url_http("/production.json"), status=404, repeat=True)
     else:
         mock_aioresponse.get(url("/production.json"), status=404, repeat=True)
 

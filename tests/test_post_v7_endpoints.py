@@ -299,10 +299,10 @@ async def test_early_v7_with_all_401(
         ),
         (
             "8.2.4345_with_device_data",
-            1009,
-            14567,
-            136896,
-            1008081,
+            1014,
+            14566,
+            136895,
+            1008080,
         ),
         (
             "8.2.4286_with_3cts_and_battery_split",
