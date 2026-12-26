@@ -299,10 +299,10 @@ async def test_early_v7_with_all_401(
         ),
         (
             "8.2.4345_with_device_data",
-            1009,
-            14567,
-            136896,
-            1008081,
+            1014,
+            14566,
+            136895,
+            1008080,
         ),
         (
             "8.2.4286_with_3cts_and_battery_split",
@@ -416,7 +416,7 @@ async def test_cons_is_not_net_full_phase_cov(
     )
     assert data.system_consumption_phases[PhaseNames.PHASE_2].watts_now == 27000  # type: ignore
 
-    # run test with single phase active, should skip phase part
+    # run test with single phase active, should have single phase also
     meter_json: Any = await load_json_fixture(version, "ivp_meters")
     meter_json[0]["phaseCount"] = 1
     meter_json[1]["phaseCount"] = 1
@@ -440,6 +440,52 @@ async def test_cons_is_not_net_full_phase_cov(
         data.system_consumption.watts_now
         == data.system_net_consumption.watts_now + data.system_production.watts_now
     )
-    assert data.system_consumption_phases is None
-    assert data.system_net_consumption_phases is None
-    assert data.system_production_phases is None
+    assert data.system_consumption_phases
+    assert data.system_net_consumption_phases
+    assert data.system_production_phases
+    assert len(data.system_consumption_phases) == 1
+    assert len(data.system_net_consumption_phases) == 1
+    assert len(data.system_production_phases) == 1
+    assert (
+        data.system_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        == data.system_net_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        + data.system_production_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+    )
+
+    # run test with misinge net-consumption phases
+    del production_json["consumption"][1]["lines"]
+
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json?details=1",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+
+    envoy = await get_mock_envoy(test_client_session)
+    data = envoy.data
+    assert data is not None
+
+    assert data.system_consumption
+    assert data.system_net_consumption
+    assert data.system_production
+    # validate agg data is now different
+    assert (
+        data.system_consumption.watts_now
+        == data.system_net_consumption.watts_now + data.system_production.watts_now
+    )
+    assert data.system_consumption_phases
+    assert not data.system_net_consumption_phases
+    assert data.system_production_phases
+    assert len(data.system_consumption_phases) == 1
+    assert len(data.system_production_phases) == 1

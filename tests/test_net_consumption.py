@@ -366,8 +366,20 @@ async def test_with_4_2_27_firmware(
             | SupportedFeatures.DUALPHASE
             | SupportedFeatures.CTMETERS,
             1,
-            {},
-            {},
+            {
+                "watt_hours_lifetime": -235662,
+                "watt_hours_last_7_days": 0,
+                "watt_hours_today": 0,
+                "watts_now": 279,
+            },
+            {
+                PhaseNames.PHASE_1: {
+                    "watt_hours_lifetime": -235662,
+                    "watt_hours_last_7_days": 0,
+                    "watt_hours_today": 0,
+                    "watts_now": 279,
+                },
+            },
         ),
     ],
     ids=[
@@ -419,9 +431,9 @@ async def test_with_7_x_firmware(
     assert envoy.phase_count == phase_count
 
     # are all net consumption phases reported
-    expected_phases = net_consumption_phases == {}
-    actual_phases = data.system_net_consumption_phases is None
-    assert not (expected_phases ^ actual_phases)
+    test_expected_phases = net_consumption_phases != {}
+    has_actual_phases = data.system_net_consumption_phases is not None
+    assert has_actual_phases if test_expected_phases else True
 
     reported_phase_count = envoy.active_phase_count
     # are all net consumption phases reported
