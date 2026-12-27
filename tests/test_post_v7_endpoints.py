@@ -489,7 +489,7 @@ async def test_cons_is_not_net_full_phase_cov(
     assert data.system_production_phases
     assert len(data.system_production_phases) == 1
 
-    # run test with missing net-consumption phases
+    # run test with missing total-consumption and net-consumption phases
     del production_json["consumption"][0]["lines"]
 
     override_mock(
