@@ -314,8 +314,8 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                     for phase_name in sys_cons:
                         if (
                             (cons := sys_cons[phase_name]) is not None
-                            and (net_cons := sys_net_cons[phase_name]) is not None
-                            and (prod := sys_prod[phase_name]) is not None
+                            and (net_cons := sys_net_cons.get(phase_name)) is not None
+                            and (prod := sys_prod.get(phase_name)) is not None
                             and (
                                 cons.watt_hours_lifetime == net_cons.watt_hours_lifetime
                             )

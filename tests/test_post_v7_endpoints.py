@@ -13,6 +13,7 @@ from pyenphase.exceptions import EnvoyAuthenticationRequired, EnvoyClientClosedE
 from pyenphase.ssl import NO_VERIFY_SSL_CONTEXT
 
 from .common import (
+    endpoint_fixture_file,
     endpoint_path,
     get_mock_envoy,
     load_json_fixture,
@@ -376,8 +377,12 @@ async def test_cons_is_not_net_full_phase_cov(
     full_host = endpoint_path(version, "127.0.0.1")
 
     # force difference in one phase so it;s skipped as not repairable and set to None
-    production_json = await load_json_fixture(version, "production.json")
+    production_json = await load_json_fixture(
+        version, endpoint_fixture_file("/production.json?details=1")
+    )
     production_json["consumption"][0]["lines"][1]["wNow"] = 27000
+    del production_json["production"][1]["lines"][2]
+    del production_json["production"][1]["lines"][1]
 
     override_mock(
         mock_aioresponse,
@@ -418,7 +423,9 @@ async def test_cons_is_not_net_full_phase_cov(
     assert data.system_consumption_phases[PhaseNames.PHASE_2] is None
 
     # run test with single phase active, should have single phase also
-    meter_json: Any = await load_json_fixture(version, "ivp_meters")
+    meter_json: Any = await load_json_fixture(
+        version, endpoint_fixture_file("/ivp/meters")
+    )
     meter_json[0]["phaseCount"] = 1
     meter_json[1]["phaseCount"] = 1
     override_mock(
@@ -528,7 +535,9 @@ async def test_cons_is_not_net_full_phase_cov(
     assert len(data.system_production_phases) == 1
 
     # run test with missing production phases
-    production_json = await load_json_fixture(version, "production.json")
+    production_json = await load_json_fixture(
+        version, endpoint_fixture_file("/production.json?details=1")
+    )
     production_json["consumption"][0]["lines"][1]["wNow"] = 27000
     del production_json["production"][1]["lines"]
 
