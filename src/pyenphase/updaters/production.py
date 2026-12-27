@@ -311,11 +311,11 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                     and (sys_net_cons := envoy_data.system_net_consumption_phases)
                     is not None
                 ):
-                    for phase_name in sys_cons:
+                    for phase_name in set(sys_prod) & set(sys_cons) & set(sys_net_cons):
                         if (
                             (cons := sys_cons[phase_name]) is not None
-                            and (net_cons := sys_net_cons.get(phase_name)) is not None
-                            and (prod := sys_prod.get(phase_name)) is not None
+                            and (net_cons := sys_net_cons[phase_name]) is not None
+                            and (prod := sys_prod[phase_name]) is not None
                             and (
                                 cons.watt_hours_lifetime == net_cons.watt_hours_lifetime
                             )
@@ -324,26 +324,6 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                             # Add production to net-consumption to get total-consumption
                             cons.watt_hours_lifetime += prod.watt_hours_lifetime
                             cons.watts_now += prod.watts_now
-                        else:
-                            # consumption has phase not in prod or net-cons, so w e can't repair
-                            _LOGGER.debug(
-                                "No reliable phase data found for %s, cannot correct consumption data, returning None. %s",
-                                phase_name,
-                                envoy_data.system_consumption_phases,
-                            )
-                            sys_cons[phase_name] = None
-                else:
-                    # we're only here if net = tot consumption at aggregate level
-                    # but one or more system xxxx phase data is missing
-                    # repair is impossible at phase level.
-                    # set consumption phases to None
-                    if envoy_data.system_consumption_phases is not None:
-                        _LOGGER.debug(
-                            "No reliable data found, cannot correct consumption data, returning None. %s",
-                            envoy_data.system_consumption_phases,
-                        )
-
-                    envoy_data.system_consumption_phases = None
 
 
 class EnvoyProductionJsonUpdater(EnvoyProductionUpdater):
