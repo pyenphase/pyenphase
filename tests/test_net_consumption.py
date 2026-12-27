@@ -431,11 +431,11 @@ async def test_with_7_x_firmware(
     assert envoy.phase_count == phase_count
 
     # are all net consumption phases reported
-    test_expected_phases = net_consumption_phases != {}
-    has_actual_phases = data.system_net_consumption_phases is not None
-    assert has_actual_phases if test_expected_phases else True
+    expected_phases = net_consumption_phases == {}
+    actual_phases = data.system_net_consumption_phases is None
+    assert not (expected_phases ^ actual_phases)
 
-    reported_phase_count = envoy.active_phase_count
+    reported_phase_count = len(data.system_net_consumption_phases or {})
     # are all net consumption phases reported
     expected_phase_count = len(net_consumption_phases)
     assert expected_phase_count == reported_phase_count

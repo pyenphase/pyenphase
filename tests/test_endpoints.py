@@ -660,7 +660,14 @@ LOGGER = logging.getLogger(__name__)
                 "EnvoyTariffUpdater": SupportedFeatures.TARIFF,
             },
             1,
-            {},
+            {
+                PhaseNames.PHASE_1: {
+                    "watt_hours_lifetime": 10251312,
+                    "watt_hours_last_7_days": 136480,
+                    "watt_hours_today": 2109,
+                    "watts_now": 1624,
+                },
+            },
             {},
         ),
         (
@@ -844,21 +851,22 @@ async def test_with_7_x_firmware(
 
     # data is the original collected envoy.data
     # are all production phases reported
-    test_expected_phases = production_phases != {}
-    has_actual_phases = data.system_production_phases is not None
-    assert has_actual_phases if test_expected_phases else True
+    expected_phases = production_phases == {}
+    actual_phases = data.system_production_phases is None
+    assert not (expected_phases ^ actual_phases)
 
     # are all consumption phases reported
-    test_expected_phases = consumption_phases != {}
-    has_actual_phases = data.system_consumption_phases is not None
-    assert has_actual_phases if test_expected_phases else True
+    expected_phases = consumption_phases == {}
+    actual_phases = data.system_consumption_phases is None
+    assert not (expected_phases ^ actual_phases)
 
-    reported_phase_count = envoy.active_phase_count
+    reported_phase_count = len(data.system_production_phases or {})
     # are all production phases reported
     expected_phase_count = len(production_phases)
     assert expected_phase_count == reported_phase_count
 
     # are all consumption phases reported
+    reported_phase_count = len(data.system_consumption_phases or {})
     expected_phase_count = len(consumption_phases)
     assert expected_phase_count == reported_phase_count
 
