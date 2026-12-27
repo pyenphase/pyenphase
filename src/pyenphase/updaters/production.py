@@ -329,6 +329,12 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                     # but one or more system xxxx phase data is missing
                     # repair is impossible at phase level.
                     # set consumption phases to None
+                    if envoy_data.system_consumption_phases is not None:
+                        _LOGGER.debug(
+                            "No reliable data found, cannot correct consumption data, returning None. %s",
+                            envoy_data.system_consumption_phases,
+                        )
+
                     envoy_data.system_consumption_phases = None
 
 
