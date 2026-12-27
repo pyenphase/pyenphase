@@ -327,9 +327,11 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                             # Add production to net-consumption to get total-consumption
                             cons.watt_hours_lifetime += prod.watt_hours_lifetime
                             cons.watts_now += prod.watts_now
-
-                elif envoy_data.system_net_consumption_phases is None:
-                    # raw consumption phases equal net phases; repair is impossible
+                else:
+                    # we're only here if net = tot consumption at aggregate level
+                    # but one or more system xxxx phase data is missing
+                    # repair is impossible at phase level.
+                    # set consumption phases to None
                     envoy_data.system_consumption_phases = None
 
 

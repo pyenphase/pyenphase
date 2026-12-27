@@ -560,8 +560,7 @@ async def test_cons_is_not_net_full_phase_cov(
         data.system_consumption.watts_now
         == data.system_net_consumption.watts_now + data.system_production.watts_now
     )
-    assert data.system_consumption_phases
+    assert not data.system_consumption_phases
     assert data.system_net_consumption_phases
     assert not data.system_production_phases
-    assert len(data.system_consumption_phases) == 1
     assert len(data.system_net_consumption_phases) == 1
