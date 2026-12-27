@@ -328,6 +328,10 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                             cons.watt_hours_lifetime += prod.watt_hours_lifetime
                             cons.watts_now += prod.watts_now
 
+                elif envoy_data.system_net_consumption_phases is None:
+                    # raw consumption phases equal net phases; repair is impossible
+                    envoy_data.system_consumption_phases = None
+
 
 class EnvoyProductionJsonUpdater(EnvoyProductionUpdater):
     """Class to handle updates for production data from the production.json endpoint."""
