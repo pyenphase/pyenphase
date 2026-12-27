@@ -311,7 +311,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                     and (sys_net_cons := envoy_data.system_net_consumption_phases)
                     is not None
                 ):
-                    for phase_name in set(sys_prod) & set(sys_cons) & set(sys_net_cons):
+                    for phase_name in sys_cons:
                         if (
                             (cons := sys_cons[phase_name]) is not None
                             and (net_cons := sys_net_cons[phase_name]) is not None
@@ -324,6 +324,14 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                             # Add production to net-consumption to get total-consumption
                             cons.watt_hours_lifetime += prod.watt_hours_lifetime
                             cons.watts_now += prod.watts_now
+                        else:
+                            # consumption has phase not in prod or net-cons, so w e can't repair
+                            _LOGGER.debug(
+                                "No reliable phase data found for %s, cannot correct consumption data, returning None. %s",
+                                phase_name,
+                                envoy_data.system_consumption_phases,
+                            )
+                            sys_cons[phase_name] = None
                 else:
                     # we're only here if net = tot consumption at aggregate level
                     # but one or more system xxxx phase data is missing

@@ -375,7 +375,7 @@ async def test_cons_is_not_net_full_phase_cov(
 
     full_host = endpoint_path(version, "127.0.0.1")
 
-    # force difference in one phase so it;s skipped
+    # force difference in one phase so it;s skipped as not repairable and set to None
     production_json = await load_json_fixture(version, "production.json")
     production_json["consumption"][0]["lines"][1]["wNow"] = 27000
 
@@ -414,7 +414,8 @@ async def test_cons_is_not_net_full_phase_cov(
         == data.system_net_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
         + data.system_production_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
     )
-    assert data.system_consumption_phases[PhaseNames.PHASE_2].watts_now == 27000  # type: ignore
+    # other phase for which repair check fails is set to None
+    assert data.system_consumption_phases[PhaseNames.PHASE_2] is None
 
     # run test with single phase active, should have single phase also
     meter_json: Any = await load_json_fixture(version, "ivp_meters")
