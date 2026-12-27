@@ -35,7 +35,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
 
     end_point = URL_PRODUCTION
     allow_inverters_fallback = False
-    minimum_phases_required = 1
+    minimum_phases_required = 2
 
     async def probe(
         self, discovered_features: SupportedFeatures
@@ -199,6 +199,8 @@ class EnvoyProductionUpdater(EnvoyUpdater):
         # get phase count from Envoy common features
         phase_count = self._common_properties.phase_count
 
+        phase_range = phase_count if phase_count >= self.minimum_phases_required else 0
+
         if self._supported_features & SupportedFeatures.PRODUCTION:
             # fw 5.3.5528, signal we have active CT
             has_production_ct = CtType.PRODUCTION in self._common_properties.meter_types
@@ -209,9 +211,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
             # get production phase data and if on endpoint with phases
             # even if only 1 phase to avoid noise on some aggregated values
             phase_production: dict[str, EnvoySystemProduction | None] = {}
-            for phase in range(
-                phase_count if phase_count > self.minimum_phases_required else 0
-            ):
+            for phase in range(phase_range):
                 production: EnvoySystemProduction | None = (
                     EnvoySystemProduction.from_production_phase(
                         production_data,
@@ -241,9 +241,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
             # even if only 1 phase to avoid noise on some aggregated values
             phase_consumption: dict[str, EnvoySystemConsumption | None] = {}
             phase_net_consumption: dict[str, EnvoySystemConsumption | None] = {}
-            for phase in range(
-                phase_count if phase_count > self.minimum_phases_required else 0
-            ):
+            for phase in range(phase_range):
                 consumption: EnvoySystemConsumption | None = (
                     EnvoySystemConsumption.from_production_phase(production_data, phase)
                 )
@@ -308,8 +306,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
 
                 # correct phases as well
                 if (
-                    phase_count > self.minimum_phases_required
-                    and (sys_prod := envoy_data.system_production_phases) is not None
+                    (sys_prod := envoy_data.system_production_phases) is not None
                     and (sys_cons := envoy_data.system_consumption_phases) is not None
                     and (sys_net_cons := envoy_data.system_net_consumption_phases)
                     is not None
@@ -339,7 +336,7 @@ class EnvoyProductionJsonUpdater(EnvoyProductionUpdater):
     """Class to handle updates for production data from the production.json endpoint."""
 
     end_point = URL_PRODUCTION_JSON
-    minimum_phases_required = 0
+    minimum_phases_required = 1
 
 
 class EnvoyProductionJsonFallbackUpdater(EnvoyProductionJsonUpdater):
@@ -350,4 +347,4 @@ class EnvoyProductionJsonFallbackUpdater(EnvoyProductionJsonUpdater):
     """
 
     allow_inverters_fallback = True
-    minimum_phases_required = 1
+    minimum_phases_required = 2
