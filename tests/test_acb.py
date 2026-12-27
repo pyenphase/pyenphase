@@ -675,6 +675,39 @@ async def test_with_7_x_firmware(
         assert data.system_production is not None
         assert SupportedFeatures.ACB in envoy.supported_features
 
+        # test update with missing storage section
+        prod_json.pop("storage")
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}/production.json?details=1",
+            status=200,
+            payload=prod_json,
+            repeat=True,
+        )
+        data = await envoy.update()
+        assert data.acb_power is None
+        assert data.system_production is not None
+        assert SupportedFeatures.ACB in envoy.supported_features
+
+        # restore production json for next part
+        prod_json = await load_json_fixture(version, "production.json")
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}/production.json?details=1",
+            status=200,
+            payload=prod_json,
+            repeat=True,
+        )
+        data = await envoy.update()
+        assert data
+        assert envoy.acb_count == acb_count
+        # test ACB battery values
+        for key in acb_power:
+            assert data.acb_power is not None
+            assert acb_power[key] == getattr(data.acb_power, key)
+
     # test for code coverage if no storage section is available
     # use fixtures with METERING in supported_features:
     production_data = data.raw["/production.json?details=1"]
