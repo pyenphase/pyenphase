@@ -91,7 +91,8 @@ class EnvoyProductionUpdater(EnvoyUpdater):
             # rekaible in older firmwares.
 
             if (
-                self._common_properties.imeter_info
+                not discovered_production
+                and self._common_properties.imeter_info
                 and self._envoy_version >= METERED_CT_NO_PRODUCTION_FALLBACK
                 and self._common_properties.ct_meter_count
             ):

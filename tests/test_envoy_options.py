@@ -60,9 +60,11 @@ def assert_api_v1(
     ("version"),
     [
         "8.3.5169_ACB_inventory",
+        "8.3.5289_modGone",
     ],
     ids=[
         "no_solar",
+        "mod_gone",
     ],
 )
 @pytest.mark.asyncio
@@ -214,6 +216,20 @@ async def test_envoy_no_solar_option(
     start_7_firmware_mock(mock_aioresponse)
     await prep_envoy(mock_aioresponse, "127.0.0.1", version)
     envoy = await get_mock_envoy(test_client_session, update=False, v2_acb_mode=False)
+    # if /production is available partial fallbacks should not raise
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}{URL_PRODUCTION}",
+        status=404,
+        payload=None,
+        repeat=True,
+    )
+    await envoy.probe()
+    data = await envoy.update()
+    assert SupportedFeatures.PRODUCTION in envoy.supported_features
+
+    # if no /production then verify probe will raise
     override_mock(
         mock_aioresponse,
         "get",
