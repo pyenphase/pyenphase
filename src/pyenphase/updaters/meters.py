@@ -49,7 +49,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         """
         Probe the Envoy meter setup and return CT and multiphase details in SupportedFeatures.
 
-        Get CT configuration info from ivp/meters in the Envoy and determine any multi-phase setup.
+        Get CT configuration info from ivp/meters in the Envoy and determine phase setup.
         Set :any:SupportedFeatures.CTMETERS if CT are found and enabled.
         Set Threephase or Dualphase supported feature if Envoy is in one of these setups.
 
@@ -211,7 +211,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
 def _meter_data_for_phases(
     phase_range: int, meter: dict[str, Any], ct_data: CtMeterData
 ) -> dict[str, EnvoyMeterData | None]:
-    """Build a dictionary of phase data for multi-phase setups."""
+    """Build a dictionary of phase data for phase setups."""
     meter_data_by_phase: dict[str, EnvoyMeterData | None] = {
         PHASENAMES[phase_idx]: data
         for phase_idx in range(phase_range)
