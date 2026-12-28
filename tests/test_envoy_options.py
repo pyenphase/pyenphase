@@ -8,7 +8,12 @@ import pytest
 from aioresponses import aioresponses
 
 from pyenphase.const import URL_PRODUCTION, URL_PRODUCTION_JSON, URL_PRODUCTION_V1
-from pyenphase.envoy import EnvoyData, EnvoyOptions, EnvoyProbeFailed, SupportedFeatures
+from pyenphase.envoy import (
+    EnvoyData,
+    EnvoyOptions,
+    EnvoyProbeFailed,
+    SupportedFeatures,
+)
 
 from .common import (
     endpoint_fixture_file,
@@ -66,7 +71,7 @@ async def test_envoy_no_solar_option(
     mock_aioresponse: aioresponses,
     test_client_session: aiohttp.ClientSession,
 ) -> None:
-    """Test NO_SOLAR envoy_options."""
+    """Test NO_SOLAR envoy_options for pre and post V8 firmwares."""
     start_7_firmware_mock(mock_aioresponse)
     await prep_envoy(mock_aioresponse, "127.0.0.1", version)
     full_host = endpoint_path(version, "127.0.0.1")
@@ -97,7 +102,12 @@ async def test_envoy_no_solar_option(
         prod_json["production"][1]["whLifetime"], 0
     )
 
+    # in pre version 8.0.0 firmware
     # If no /production then verify fallback to /api/v1/production
+    mock_aioresponse.clear()
+    start_7_firmware_mock(mock_aioresponse)
+    await prep_envoy(mock_aioresponse, "127.0.0.1", version, "7.9.99")
+    envoy = await get_mock_envoy(test_client_session, update=False, v2_acb_mode=False)
     override_mock(
         mock_aioresponse,
         "get",
@@ -123,7 +133,7 @@ async def test_envoy_no_solar_option(
     )
     assert_api_v1(data, v1_prod_json, present=True)
 
-    # Without any production endpoint probe will raise
+    # Without any production endpoint probe will raise < 8.0.0 fw
     override_mock(
         mock_aioresponse,
         "get",
@@ -197,3 +207,39 @@ async def test_envoy_no_solar_option(
     # verify /production was actually mocked in previous test
     request_result = await envoy._json_request(URL_PRODUCTION_JSON, None)
     assert request_result == prod_json
+
+    # for >= 8.0.0 firmware
+    # if no /production then verify probe will raise
+    mock_aioresponse.clear()
+    start_7_firmware_mock(mock_aioresponse)
+    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    envoy = await get_mock_envoy(test_client_session, update=False, v2_acb_mode=False)
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}{URL_PRODUCTION_JSON}",
+        status=404,
+        payload=None,
+        repeat=True,
+    )
+
+    with pytest.raises(EnvoyProbeFailed):
+        await envoy.probe()
+
+    # In NO_SOLAR mode it can run without /production and /api/v1/production
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}{URL_PRODUCTION_V1}",
+        status=404,
+        payload=None,
+        repeat=True,
+    )
+    envoy = await get_mock_envoy(
+        test_client_session,
+        v2_acb_mode=False,
+        envoy_options=EnvoyOptions.NO_SOLAR,
+    )
+    data = await envoy.update()
+    assert SupportedFeatures.PRODUCTION not in envoy.supported_features
+    assert_api_v1(data, v1_prod_json, present=False)

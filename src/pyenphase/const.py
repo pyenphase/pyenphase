@@ -9,6 +9,7 @@ from awesomeversion import AwesomeVersion
 LEGACY_ENVOY_VERSION = AwesomeVersion("3.9.0")
 ENSEMBLE_MIN_VERSION = AwesomeVersion("5.0.0")
 AUTH_TOKEN_MIN_VERSION = AwesomeVersion("7.0.0")
+METERED_CT_NO_PRODUCTION_FALLBACK = AwesomeVersion("8.0.0")
 METERED_NOCT_FALLBACK_TO_INVERTERS = AwesomeVersion("8.2.4264")
 PRODUCTION_TOTAL_IS_NET_CONSUMPTION = AwesomeVersion("8.3.5433")
 STORAGE_CT_FALLBACK_TO_ONE_CHANNEL = AwesomeVersion("8.3.6000")
