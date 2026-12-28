@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v6.2.0 (2026-12-28)
+
+### Features
+
+- Expose phase-level production data on single-phase Envoy systems
+  ([#575](https://github.com/pyenphase/pyenphase/pull/575),
+  [`6587546`](https://github.com/pyenphase/pyenphase/commit/6587546924b9708c71d1c541279c61194b93fdb2))
+
+
 ## v6.1.2 (2026-12-28)
 
 ### Bug Fixes
