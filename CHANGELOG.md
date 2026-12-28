@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v6.1.2 (2026-12-28)
+
+### Bug Fixes
+
+- Handle ACB storage without percentFull during update
+  ([#556](https://github.com/pyenphase/pyenphase/pull/556),
+  [`b9dafdc`](https://github.com/pyenphase/pyenphase/commit/b9dafdc3ff532e8843bc1609d13a09c863d39d9e))
+
+
 ## v6.1.1 (2026-12-25)
 
 ### Bug Fixes
