@@ -7,7 +7,12 @@ import aiohttp
 import pytest
 from aioresponses import aioresponses
 
-from pyenphase.const import URL_PRODUCTION, URL_PRODUCTION_JSON, URL_PRODUCTION_V1
+from pyenphase.const import (
+    ENDPOINT_URL_METERS,
+    URL_PRODUCTION,
+    URL_PRODUCTION_JSON,
+    URL_PRODUCTION_V1,
+)
 from pyenphase.envoy import (
     EnvoyData,
     EnvoyOptions,
@@ -259,3 +264,33 @@ async def test_envoy_no_solar_option(
     data = await envoy.update()
     assert SupportedFeatures.PRODUCTION not in envoy.supported_features
     assert_api_v1(data, v1_prod_json, present=False)
+
+    # if no /production then verify probe will raise
+    mock_aioresponse.clear()
+    start_7_firmware_mock(mock_aioresponse)
+    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    envoy = await get_mock_envoy(test_client_session, update=False, v2_acb_mode=False)
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}{URL_PRODUCTION_JSON}",
+        status=404,
+        payload=None,
+        repeat=True,
+    )
+    with pytest.raises(EnvoyProbeFailed):
+        await envoy.probe()
+
+    # If meters also failed ct count will be zero,
+    # but /production should raise to avoid incorrect failback
+    # as is_metered is set.
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}{ENDPOINT_URL_METERS}",
+        status=404,
+        payload=None,
+        repeat=True,
+    )
+    with pytest.raises(EnvoyProbeFailed):
+        await envoy.probe()

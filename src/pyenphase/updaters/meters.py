@@ -35,6 +35,9 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         0  #: Number of installed current transformers (Envoy metered Only)
     )
     meter_eids: dict[int | str, str]  #: CT identifiers
+    meters_discovery_ran: (
+        bool  #: Meters probe ran to the end, its information is collected and valid
+    )
 
     def _set_common_properties(self) -> None:
         """Set Envoy common properties we own and control"""
@@ -42,6 +45,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         self._common_properties.phase_mode = self.phase_mode
         self._common_properties.meter_types = self.meter_types
         self._common_properties.ct_meter_count = self.ct_meters_count
+        self._common_properties.meters_discovery_ran = self.meters_discovery_ran
 
     async def probe(
         self, discovered_features: SupportedFeatures
@@ -63,6 +67,8 @@ class EnvoyMetersUpdater(EnvoyUpdater):
             # Already discovered from another updater
             return None
 
+        # reset our ran flag, only set after completion so other updaters know our information is valid
+        self.meters_discovery_ran = False
         # set defaults for common properties we own and will set
         self.phase_count = 1  # Default to 1 phase
         self.ct_meters_count = (
@@ -115,9 +121,6 @@ class EnvoyMetersUpdater(EnvoyUpdater):
                 self.phase_mode = meter["phaseMode"]
                 self.phase_count = max(self.phase_count, meter["phaseCount"])
 
-        # report phase configuration in envoy common property
-        self._set_common_properties()
-
         # report DUAL or THREE PHASE feature for use by next updaters probe
         if self.phase_count > 2:
             self._supported_features |= SupportedFeatures.THREEPHASE
@@ -127,6 +130,12 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         # Signal CTMETERS feature back so update will get used if we found ctmeters
         if self.ct_meters_count > 0:
             self._supported_features |= SupportedFeatures.CTMETERS
+
+        # we have all our data signal we can be trusted
+        self.meters_discovery_ran = True
+
+        # report phase configuration in envoy common property
+        self._set_common_properties()
 
         return self._supported_features
 

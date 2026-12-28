@@ -88,13 +88,17 @@ class EnvoyProductionUpdater(EnvoyUpdater):
             # data sources but rather fail the probe. A probe during 11pm outage would
             # otherwise cause inadvertent fall-back to incorrect data.
             # Guard this as starting with firmware 8.0.0. as meter data has been less
-            # rekaible in older firmwares.
-
+            # reliable in older firmwares, if envoy is signalled as metered through imeter_info
+            # if actual meters are configered (exclude metered without CT) or fail-safe
+            # if meter updater failed as well.
             if (
                 not discovered_production
                 and self._common_properties.imeter_info
                 and self._envoy_version >= METERED_CT_NO_PRODUCTION_FALLBACK
-                and self._common_properties.ct_meter_count
+                and (
+                    self._common_properties.ct_meter_count
+                    or not self._common_properties.meters_discovery_ran
+                )
             ):
                 _LOGGER.debug(
                     "Production endpoint on metered Envoy did not reply. Failing probe, fw %s, error %s",
