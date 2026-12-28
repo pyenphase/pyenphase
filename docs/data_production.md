@@ -13,7 +13,7 @@ print(f"Last7DaysEnergy {data.system_production.watt_hours_last_7_days}")
 
 ## System_Production_Phases
 
-For [metered Envoy with multi-phase installations](./phase_data.md#phase-data), production phase data is available in {py:attr}`~pyenphase.EnvoyData.system_production_phases` keyed by {py:class}`~pyenphase.const.PhaseNames`.
+For [metered Envoy](./phase_data.md#phase-data), production phase data is available in {py:attr}`~pyenphase.EnvoyData.system_production_phases` keyed by {py:class}`~pyenphase.const.PhaseNames`.
 
 ```python
 from pyenphase.const import PhaseNames, PHASENAMES

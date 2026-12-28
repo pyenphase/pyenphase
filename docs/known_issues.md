@@ -18,6 +18,10 @@ If this 11 PM outage still results in errors, consider using the {py:meth}`pyenp
 
 If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
 
+## Incorrect CT Voltage
+
+The CT Voltage may be incorrect compared to external measurements. The Envoy calculates the aggregate CT voltage as the sum of the phase voltages. It has been reported that on some systems that do not have CT on all phases, the phase values may report noise. The noise is added by the Envoy and leads to incorrect aggregate values. For CT voltage, use the phase CT values rather then the aggregate value. The phase values are available for single, three and split phase systems.
+
 ## 1.2 MWh stepdown in lifetime production as of 8.2.4264
 
 The envoy, as of firmware 8.2.4264, reportedly decreases the Lifetime energy production value by 1.2 MWh at irregular times. The current hypothesis is that the step change occurs when one of the inverters exceeds an internal lifetime joules counter of 32 bit, which is 1.19 MWh, and resets to zero. This leads to a decrease of 1.2 MWh in the aggregated value for all inverters.

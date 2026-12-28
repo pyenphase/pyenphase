@@ -1,6 +1,7 @@
 """Test specific envoy firmware issues post v7."""
 
 import logging
+from copy import deepcopy
 from typing import Any
 
 import aiohttp
@@ -13,6 +14,7 @@ from pyenphase.exceptions import EnvoyAuthenticationRequired, EnvoyClientClosedE
 from pyenphase.ssl import NO_VERIFY_SSL_CONTEXT
 
 from .common import (
+    endpoint_fixture_file,
     endpoint_path,
     get_mock_envoy,
     load_json_fixture,
@@ -299,10 +301,10 @@ async def test_early_v7_with_all_401(
         ),
         (
             "8.2.4345_with_device_data",
-            1009,
-            14567,
-            136896,
-            1008081,
+            1014,
+            14566,
+            136895,
+            1008080,
         ),
         (
             "8.2.4286_with_3cts_and_battery_split",
@@ -375,8 +377,11 @@ async def test_cons_is_not_net_full_phase_cov(
 
     full_host = endpoint_path(version, "127.0.0.1")
 
-    # force difference in one phase so it;s skipped
-    production_json = await load_json_fixture(version, "production.json")
+    # force difference in one phase so it;s skipped as not repairable and left unchanged
+    production_json = await load_json_fixture(
+        version, endpoint_fixture_file("/production.json?details=1")
+    )
+    original_json = deepcopy(production_json)
     production_json["consumption"][0]["lines"][1]["wNow"] = 27000
 
     override_mock(
@@ -416,8 +421,11 @@ async def test_cons_is_not_net_full_phase_cov(
     )
     assert data.system_consumption_phases[PhaseNames.PHASE_2].watts_now == 27000  # type: ignore
 
-    # run test with single phase active, should skip phase part
-    meter_json: Any = await load_json_fixture(version, "ivp_meters")
+    # run test with single phase active,
+    # we're tested that the single phase data is present
+    meter_json: Any = await load_json_fixture(
+        version, endpoint_fixture_file("/ivp/meters")
+    )
     meter_json[0]["phaseCount"] = 1
     meter_json[1]["phaseCount"] = 1
     override_mock(
@@ -435,11 +443,205 @@ async def test_cons_is_not_net_full_phase_cov(
     assert data.system_consumption
     assert data.system_net_consumption
     assert data.system_production
-    # validate agg data is now different
+    # validate agg data is corrected
     assert (
         data.system_consumption.watts_now
         == data.system_net_consumption.watts_now + data.system_production.watts_now
     )
-    assert data.system_consumption_phases is None
-    assert data.system_net_consumption_phases is None
-    assert data.system_production_phases is None
+    assert data.system_consumption_phases
+    assert data.system_net_consumption_phases
+    assert data.system_production_phases
+    assert len(data.system_consumption_phases) == 1
+    assert len(data.system_net_consumption_phases) == 1
+    assert len(data.system_production_phases) == 1
+    # validate single l1 phase is corrected
+    assert (
+        data.system_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        == data.system_net_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        + data.system_production_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+    )
+
+    # run test with missing net-consumption phases
+    del production_json["consumption"][1]["lines"]
+
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json?details=1",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+
+    envoy = await get_mock_envoy(test_client_session)
+    data = envoy.data
+    assert data is not None
+
+    assert data.system_consumption
+    assert data.system_net_consumption
+    assert data.system_production
+    # validate agg data is corrected
+    assert (
+        data.system_consumption.watts_now
+        == data.system_net_consumption.watts_now + data.system_production.watts_now
+    )
+    assert data.system_consumption_phases
+    assert not data.system_net_consumption_phases
+    assert data.system_production_phases
+    assert len(data.system_production_phases) == 1
+    assert len(data.system_consumption_phases) == 1
+    # consumption phase data is uncorrected
+    assert data.system_consumption_phases[PhaseNames.PHASE_1].watts_now == round(  # type: ignore
+        original_json["consumption"][0]["lines"][0]["wNow"]
+    )
+
+    # run test with missing total-consumption and net-consumption phases
+    del production_json["consumption"][0]["lines"]
+
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json?details=1",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+
+    envoy = await get_mock_envoy(test_client_session)
+    data = envoy.data
+    assert data is not None
+
+    assert data.system_consumption
+    assert data.system_net_consumption
+    assert data.system_production
+    # validate agg data is correceted
+    assert (
+        data.system_consumption.watts_now
+        == data.system_net_consumption.watts_now + data.system_production.watts_now
+    )
+    assert not data.system_consumption_phases
+    assert not data.system_net_consumption_phases
+    assert data.system_production_phases
+    assert len(data.system_production_phases) == 1
+
+    # run test with missing production phases
+    # restore total and net consumption data
+    production_json = await load_json_fixture(
+        version, endpoint_fixture_file("/production.json?details=1")
+    )
+    del production_json["production"][1]["lines"]
+
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json?details=1",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+
+    envoy = await get_mock_envoy(test_client_session)
+    data = envoy.data
+
+    assert data
+    assert data.system_consumption
+    assert data.system_net_consumption
+    assert data.system_production
+    # validate agg data is corrected
+    assert (
+        data.system_consumption.watts_now
+        == data.system_net_consumption.watts_now + data.system_production.watts_now
+    )
+    assert data.system_consumption_phases
+    assert data.system_net_consumption_phases
+    assert not data.system_production_phases
+    assert len(data.system_net_consumption_phases) == 1
+    # consumption phase data is uncorrected
+    assert data.system_consumption_phases[PhaseNames.PHASE_1].watts_now == round(  # type: ignore
+        original_json["consumption"][0]["lines"][0]["wNow"]
+    )
+
+    # back to 2 phase system
+    meter_json[0]["phaseCount"] = 2
+    meter_json[1]["phaseCount"] = 2
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/ivp/meters",
+        status=200,
+        payload=meter_json,
+        repeat=True,
+    )
+    # run test with missing individual production phases
+    production_json = await load_json_fixture(
+        version, endpoint_fixture_file("/production.json?details=1")
+    )
+    del production_json["production"][1]["lines"][2]
+    del production_json["production"][1]["lines"][1]
+
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}/production.json?details=1",
+        status=200,
+        payload=production_json,
+        repeat=True,
+    )
+
+    envoy = await get_mock_envoy(test_client_session)
+    data = envoy.data
+    assert data is not None
+    assert data.system_consumption is not None
+    assert data.system_net_consumption is not None
+    assert data.system_production is not None
+    assert data.system_consumption_phases is not None
+    assert data.system_net_consumption_phases is not None
+    assert data.system_production_phases is not None
+    # agg data corrected
+    assert (
+        data.system_consumption.watts_now
+        == data.system_net_consumption.watts_now + data.system_production.watts_now
+    )
+    # phase 1 data corrected
+    assert (
+        data.system_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        == data.system_net_consumption_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+        + data.system_production_phases[PhaseNames.PHASE_1].watts_now  # type: ignore
+    )
+    assert data.system_consumption_phases[PhaseNames.PHASE_2]
+    # consumption phase data phase 2 is uncorrected
+    assert data.system_consumption_phases[PhaseNames.PHASE_2].watts_now == round(  # type: ignore
+        original_json["consumption"][0]["lines"][1]["wNow"]
+    )

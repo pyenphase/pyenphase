@@ -49,7 +49,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         """
         Probe the Envoy meter setup and return CT and multiphase details in SupportedFeatures.
 
-        Get CT configuration info from ivp/meters in the Envoy and determine any multi-phase setup.
+        Get CT configuration info from ivp/meters in the Envoy and determine phase setup.
         Set :any:SupportedFeatures.CTMETERS if CT are found and enabled.
         Set Threephase or Dualphase supported feature if Envoy is in one of these setups.
 
@@ -64,7 +64,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
             return None
 
         # set defaults for common properties we own and will set
-        self.phase_count = 1  # Default to 1 phase which is overall numbers only
+        self.phase_count = 1  # Default to 1 phase
         self.ct_meters_count = (
             0  # default no CT, only available on Envoy metered if configured
         )
@@ -157,7 +157,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         envoy_data.raw[self.end_point] = meters_status
         envoy_data.raw[self.data_end_point] = meters_readings
 
-        phase_range = self.phase_count if self.phase_count > 1 else 0
+        phase_range = self.phase_count
 
         # no longer assume 2 lists are the same order and size. Size differs in fw 8.3.5025
         status_by_eid = {ct["eid"]: ct for ct in meters_status}
@@ -175,7 +175,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
                 envoy_data.ctmeters[meter_type := self.meter_eids[eid]] = (
                     EnvoyMeterData.from_api(meter, ct_status)
                 )
-                # if more than 1 phase is configured, store ctmeters phase data
+                # store ctmeters phase data
                 if phase_data := _meter_data_for_phases(phase_range, meter, ct_status):
                     envoy_data.ctmeters_phases[meter_type] = phase_data
 
@@ -211,7 +211,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
 def _meter_data_for_phases(
     phase_range: int, meter: dict[str, Any], ct_data: CtMeterData
 ) -> dict[str, EnvoyMeterData | None]:
-    """Build a dictionary of phase data for multi-phase setups."""
+    """Build a dictionary of phase data for phase setups."""
     meter_data_by_phase: dict[str, EnvoyMeterData | None] = {
         PHASENAMES[phase_idx]: data
         for phase_idx in range(phase_range)

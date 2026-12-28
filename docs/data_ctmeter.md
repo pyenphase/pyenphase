@@ -8,7 +8,7 @@ Depending on how many and which CT are installed, data is available in:
 
 - {py:attr}`pyenphase.EnvoyData.ctmeters`[{py:class}`~pyenphase.models.meters.CtType`]
 
-There are multiple CT types that can be installed. The CT meter types are enumerated as `production`, `storage`, `net-consumption`, `total-consumption`, `backfeed`, `load`, `evse` and `pv3p` by {py:class}`pyenphase.models.meters.CtType`. One or more of these can be installed and enabled. For multi-phase configurations, there will be one per phase.
+There are multiple CT types that can be installed. The CT meter types are enumerated as `production`, `storage`, `net-consumption`, `total-consumption`, `backfeed`, `load`, `evse` and `pv3p` by {py:class}`pyenphase.models.meters.CtType`. One or more of these can be installed and enabled. There will be one per phase.
 
 ```python
 data: EnvoyData = await envoy.update()
@@ -121,32 +121,31 @@ An Envoy metered with CTs installed, sources production and consumption data fro
 
 A single increasing/decreasing total of import and export is reported by the [`/production.json?details=1`](endpoint_json.md#productionjsondetails1) in `net-consumption` as `whLifetime` for energy and `wNow` for power. CT readings provide two monotonically increasing energy properties, `actEnergyDlvd` and `actEnergyRcvd`; power is reported in a single value `activePower`.
 
-## Multi-phase CT
+## CT phase data
 
-For [metered Envoy with multi‑phase installations](./phase_data.md#phase-data), CT phase data is available in:
+For [metered Envoy](./phase_data.md#phase-data), CT phase data is available in:
 
 - {py:attr}`pyenphase.EnvoyData.ctmeters_phases`[{py:class}`~pyenphase.models.meters.CtType`][{py:class}`~pyenphase.const.PhaseNames`]
 
-Phase data is only populated if CTs are installed on more than 1 phase for production and/or consumption phases.
+Phase data for production and/or consumption phases and ct_meters is populated if CTs are installed.
 
-To detect if multiple phases are reporting, use the Envoy property {py:attr}`~pyenphase.Envoy.phase_count`.
+To detect how many phases are reporting, use the Envoy property {py:attr}`~pyenphase.Envoy.phase_count`.
 
 ```python
 data: EnvoyData = await envoy.update()
 
-if envoy.phase_count > 1:
-    for phase, phase_data in data.ctmeters_phases.get(CtType.PRODUCTION, {}).items():
-        if phase_data is None:
-            continue
-        for key, value in vars(phase_data).items():
-            print(f"{phase} {key}: {value}")
+for phase, phase_data in data.ctmeters_phases.get(CtType.PRODUCTION, {}).items():
+    if phase_data is None:
+        continue
+    for key, value in vars(phase_data).items():
+        print(f"{phase} {key}: {value}")
 ```
 
 ## Data sources
 
 The data is provided by the [updaters](updaters.md) below.
 
-This data set is identified by the {py:class}`pyenphase.const.SupportedFeatures` flag {py:attr}`~pyenphase.const.SupportedFeatures.CTMETERS`. In addition it returns {py:attr}`~pyenphase.const.SupportedFeatures.THREEPHASE` or {py:attr}`~pyenphase.const.SupportedFeatures.DUALPHASE` to signal if a multi-phase mode is active.
+This data set is identified by the {py:class}`pyenphase.const.SupportedFeatures` flag {py:attr}`~pyenphase.const.SupportedFeatures.CTMETERS`. In addition it returns {py:attr}`~pyenphase.const.SupportedFeatures.THREEPHASE` or {py:attr}`~pyenphase.const.SupportedFeatures.DUALPHASE` to signal the Envoy phase mode.
 
 ### {py:class}`~pyenphase.updaters.meters.EnvoyMetersUpdater`
 
