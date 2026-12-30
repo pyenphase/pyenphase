@@ -21,3 +21,11 @@ On this first release of the option, it has to be set by the caller. In a future
 Production data may report data from [/api/v1/production](endpoint_json.md#apiv1production). What these values represent in such a configuration is unclear. Consumption data is not reported. Use CT data if these are installed.
 
 Do NOT enable this option if ACB batteries are installed, these report through /production as well.
+
+## ENABLE_PRODUCTION_PROBE_RAISE
+
+Enables the production updater probe to raise instead of returning `None` when /production.json?details=1 fails and is_metered is set in /info, firmware version >= 8.0 and ct are reported or the meter updater failed. This to avoid fallback to degraded incorrect data if the Envoy is slow or fails to reply for the endpoints, like during the [11pm outage](./known_issues.md#daily-outage-at-11-pm).
+
+By default this is not enabled. Use it to prevent probe from falling back to other endpoints. For example, a probe during 11pm outage or an Envoy restart may otherwise cause inadvertent fall-back to the V1 production reporting providing incorrect production data. This may lead to elongated probe failures if the endpoints keeps timing out.
+
+For metered envoy without installed CT this does not apply and the fallback to alternative data is still used, even with this option enabled.

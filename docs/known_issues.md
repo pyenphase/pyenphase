@@ -8,13 +8,19 @@ Available firmware versions differ per region or country. Although sequentially 
 
 Firmware release notes are available from the [Enphase installers resources webpage](https://enphase.com/installers/resources/documentation/communication?&f%5B0%5D=document%3A217). On the page select your country, device and type of document.
 
+(daily-outage-at-11-pm)=
+
 ## Daily Outage at 11 PM
 
 Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version. Some endpoints may reply, others timeout.
 
 Pyenphase uses retries when a request fails. Tuning the retry settings may help to overcome the issue. See the [retry policies](./usage_retry_policy.md#retry-policies) documentation how retry settings are used, can be set and options to consider.
 
-If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
+If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed. To force probe to fail rather then fallback to alternatives when the production endpoint fails, enable the {py:attr}`~pyenphase.const.EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE` [option](./envoy_options.md#enable_production_probe_raise) when setting up the {py:class}`~pyenphase.Envoy`. With this option enabled, metered Envoy with configured CT and on firmware >= 8.0 will let probe fail for later retry if the production endpoint fails.
+
+## Incorrect CT Voltage
+
+The CT Voltage may be incorrect compared to external measurements. The Envoy calculates the aggregate CT voltage as the sum of the phase voltages. It has been reported that on some systems that do not have CT on all phases, the phase values may report noise. The noise is added by the Envoy and leads to incorrect aggregate values. For CT voltage, use the phase CT values rather then the aggregate value. The phase values are available for single, three and split phase systems.
 
 ## 1.2 MWh stepdown in lifetime production as of 8.2.4264
 

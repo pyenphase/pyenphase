@@ -60,6 +60,8 @@ class CommonProperties:
     meter_types: list[str] = field(default_factory=list)
     #: production updater, number of phases actually reporting phase data
     active_phase_count: int = 0
+    #: Meters probe ran to the end, its information is collected and valid
+    meters_discovery_ran: bool = False
 
     def reset_probe_properties(
         self,

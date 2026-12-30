@@ -35,6 +35,9 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         0  #: Number of installed current transformers (Envoy metered Only)
     )
     meter_eids: dict[int | str, str]  #: CT identifiers
+    meters_discovery_ran: (
+        bool  #: Meters probe ran to the end, its information is collected and valid
+    )
 
     def _set_common_properties(self) -> None:
         """Set Envoy common properties we own and control"""
@@ -42,6 +45,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         self._common_properties.phase_mode = self.phase_mode
         self._common_properties.meter_types = self.meter_types
         self._common_properties.ct_meter_count = self.ct_meters_count
+        self._common_properties.meters_discovery_ran = self.meters_discovery_ran
 
     async def probe(
         self, discovered_features: SupportedFeatures
@@ -49,7 +53,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         """
         Probe the Envoy meter setup and return CT and multiphase details in SupportedFeatures.
 
-        Get CT configuration info from ivp/meters in the Envoy and determine any multi-phase setup.
+        Get CT configuration info from ivp/meters in the Envoy and determine phase setup.
         Set :any:SupportedFeatures.CTMETERS if CT are found and enabled.
         Set Threephase or Dualphase supported feature if Envoy is in one of these setups.
 
@@ -63,8 +67,10 @@ class EnvoyMetersUpdater(EnvoyUpdater):
             # Already discovered from another updater
             return None
 
+        # reset our ran flag, only set after completion so other updaters know our information is valid
+        self.meters_discovery_ran = False
         # set defaults for common properties we own and will set
-        self.phase_count = 1  # Default to 1 phase which is overall numbers only
+        self.phase_count = 1  # Default to 1 phase
         self.ct_meters_count = (
             0  # default no CT, only available on Envoy metered if configured
         )
@@ -102,6 +108,10 @@ class EnvoyMetersUpdater(EnvoyUpdater):
             if not meters_json or "error" in meters_json:
                 # Non metered Envoy return empty list
                 _LOGGER.debug("No CT Meters found")
+                if not meters_json:
+                    # no error but no ct data. signal we ran
+                    self.meters_discovery_ran = True
+                    self._set_common_properties()
                 return None
         # Set multiphase features so other providers/models can return phase data
         for meter in meters_json:
@@ -115,9 +125,6 @@ class EnvoyMetersUpdater(EnvoyUpdater):
                 self.phase_mode = meter["phaseMode"]
                 self.phase_count = max(self.phase_count, meter["phaseCount"])
 
-        # report phase configuration in envoy common property
-        self._set_common_properties()
-
         # report DUAL or THREE PHASE feature for use by next updaters probe
         if self.phase_count > 2:
             self._supported_features |= SupportedFeatures.THREEPHASE
@@ -127,6 +134,12 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         # Signal CTMETERS feature back so update will get used if we found ctmeters
         if self.ct_meters_count > 0:
             self._supported_features |= SupportedFeatures.CTMETERS
+
+        # we have all our data signal we can be trusted
+        self.meters_discovery_ran = True
+
+        # report phase configuration in envoy common property
+        self._set_common_properties()
 
         return self._supported_features
 
@@ -157,7 +170,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
         envoy_data.raw[self.end_point] = meters_status
         envoy_data.raw[self.data_end_point] = meters_readings
 
-        phase_range = self.phase_count if self.phase_count > 1 else 0
+        phase_range = self.phase_count
 
         # no longer assume 2 lists are the same order and size. Size differs in fw 8.3.5025
         status_by_eid = {ct["eid"]: ct for ct in meters_status}
@@ -175,7 +188,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
                 envoy_data.ctmeters[meter_type := self.meter_eids[eid]] = (
                     EnvoyMeterData.from_api(meter, ct_status)
                 )
-                # if more than 1 phase is configured, store ctmeters phase data
+                # store ctmeters phase data
                 if phase_data := _meter_data_for_phases(phase_range, meter, ct_status):
                     envoy_data.ctmeters_phases[meter_type] = phase_data
 
@@ -211,7 +224,7 @@ class EnvoyMetersUpdater(EnvoyUpdater):
 def _meter_data_for_phases(
     phase_range: int, meter: dict[str, Any], ct_data: CtMeterData
 ) -> dict[str, EnvoyMeterData | None]:
-    """Build a dictionary of phase data for multi-phase setups."""
+    """Build a dictionary of phase data for phase setups."""
     meter_data_by_phase: dict[str, EnvoyMeterData | None] = {
         PHASENAMES[phase_idx]: data
         for phase_idx in range(phase_range)

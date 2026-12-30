@@ -9,6 +9,7 @@ from awesomeversion import AwesomeVersion
 LEGACY_ENVOY_VERSION = AwesomeVersion("3.9.0")
 ENSEMBLE_MIN_VERSION = AwesomeVersion("5.0.0")
 AUTH_TOKEN_MIN_VERSION = AwesomeVersion("7.0.0")
+METERED_CT_NO_PRODUCTION_FALLBACK = AwesomeVersion("8.0.0")
 METERED_NOCT_FALLBACK_TO_INVERTERS = AwesomeVersion("8.2.4264")
 PRODUCTION_TOTAL_IS_NET_CONSUMPTION = AwesomeVersion("8.3.5433")
 STORAGE_CT_FALLBACK_TO_ONE_CHANNEL = AwesomeVersion("8.3.6000")
@@ -297,6 +298,16 @@ class EnvoyOptions(enum.IntFlag):
     #: future version. Currently either of the 2 enable methods can be used.
     V2_ACB_MODE = enum.auto()
 
+    #: Enables production updater probe to raise instead of returning `None`
+    #: when /production.json?details=1 fails, is_metered is set in /info,
+    #: firmware version >= 8.0 and ct are reported or the meter updater failed.
+    #: This to avoid fallback to degraded incorrect data if the Envoy is slow
+    #: or fails to reply for the endpoints, like during the 11pm outage.
+    #: When ENABLE_PRODUCTION_PROBE_RAISE is set, the mechanism will be enabled.
+    #: Use it to prevent probe from falling back to other endpoints which leads
+    #: to incorrect data for some envoy firmware and configurations. See
+    #: :ref:`the 11PM outage issues.<daily-outage-at-11-pm>`
+    ENABLE_PRODUCTION_PROBE_RAISE = enum.auto()
 
 class RetryElements(enum.StrEnum):
     """Dict keys for retry policy result."""
@@ -308,3 +319,4 @@ class RetryElements(enum.StrEnum):
     STOP_BEFORE = "stop_before"  #: stop_before is active
     CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
     LIMIT_UPDATE_TO_DELAY = "limit_update_to_delay"  #: Use max_delay as overall time limit for :py:meth:`pyenphase.Envoy.update` call if continue_update is on
+

@@ -14,7 +14,7 @@ if data.system_consumption:
 
 ## System_Consumption_Phases
 
-For [metered Envoy with multi-phase installations](./phase_data.md#phase-data), consumption phase data is available in Envoy attribute {py:attr}`~pyenphase.EnvoyData.system_consumption_phases` keyed by {py:class}`~pyenphase.const.PhaseNames`.
+For [metered Envoy](./phase_data.md#phase-data), consumption phase data is available in Envoy attribute {py:attr}`~pyenphase.EnvoyData.system_consumption_phases` keyed by {py:class}`~pyenphase.const.PhaseNames`.
 
 ```python
 from pyenphase.const import PhaseNames, PHASENAMES

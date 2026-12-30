@@ -387,7 +387,7 @@ if schedule := envoy.data.generator_schedule:
 
 Both ACB aggregate and per-device battery data are exposed:
 
-- Aggregate ACB power and SOC are available in {py:attr}`~pyenphase.EnvoyData.acb_power`, modeled by {py:class}`~pyenphase.models.acb.EnvoyACBPower`.
+- Aggregate ACB power and SOC are available in {py:attr}`~pyenphase.EnvoyData.acb_power`, modeled by {py:class}`~pyenphase.models.acb.EnvoyACBPower`. ACB_Power may be `None`, when the ACB batteries lose power. This will recover if ACB support was active when this happened. When probe is run during this situation, then ACB support will not be enabled and a new Probe is needed when the batteries are operational again.
 - Combined Encharge + ACB SOC/capacity is available in {py:attr}`~pyenphase.EnvoyData.battery_aggregate`, modeled by {py:class}`~pyenphase.models.acb.EnvoyBatteryAggregate`.
 - Per-device ACB data is available in {py:attr}`~pyenphase.EnvoyData.acb_inventory`, keyed by serial number and modeled by {py:class}`~pyenphase.models.acb.EnvoyACB`.
 - The number of ACB batteries reported in production storage can be read from {py:attr}`~pyenphase.Envoy.acb_count`.
