@@ -36,7 +36,7 @@ class EnvoyUpdateTracker:
     results of that evaluation may signal update to raise.
 
     Collects timing, error and progress information on an update call.
-    Keeps results of last 60 calls and results of last 120 calls. These
+    Keeps results of last 60 calls and results of last 120 failed calls. These
     are available through :py:meth:`~pyenphase.Envoy.diagnostics` with
     the `update_history` and `update_failure_history` keys. The last call
     results are accessible using :py:meth:`~pyenphase.Envoy.last_update_result`.
@@ -73,7 +73,7 @@ class EnvoyUpdateTracker:
         self.update_on_deadline: bool = limit_update_to_delay
         self.coverage: int = 0
 
-        # start new resilts store
+        # start new results store
         self.update_result.update(
             {
                 "success": False,
@@ -116,7 +116,7 @@ class EnvoyUpdateTracker:
         self._token_max_delay: Token[Any]
         self._request_max_attempts: ContextVar[int]
         self._token_max_attempts: Token[Any]
-        self._track_updater: dict[str, Any] = {}
+        self.track_updater: dict[str, Any] = {}
         self._updater: str = ""
 
         self.done_at: float = 0

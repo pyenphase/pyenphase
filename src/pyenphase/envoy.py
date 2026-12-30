@@ -1129,23 +1129,6 @@ class Envoy:
             was collected in time. Error data contains last_update_result and partial data.
         :return: Collected Envoy data
         """
-        # update uses update_tracker to collect call results. Start
-        # a new result collection with user overrides for retry policies.
-
-        # max_delay_used = self._envoy._request_max_delay if max_delay is None else max_delay
-        # max_attempts_used = (
-        #     self._envoy._request_max_attempts if max_attempts is None else max_attempts
-        # )
-        # continue_update_used = (
-        #     self._envoy._request_continue_update
-        #     if continue_update is None
-        #     else continue_update
-        # )
-        # update_on_deadline_used = (
-        #     self._envoy._limit_update_to_delay
-        #     if limit_update_to_delay is None
-        #     else limit_update_to_delay
-        # )
         self._update_result = {}
         utrack = EnvoyUpdateTracker(
             max_delay=(self._request_max_delay if max_delay is None else max_delay),
