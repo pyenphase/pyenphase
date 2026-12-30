@@ -1220,7 +1220,7 @@ class Envoy:
                 # mode and only partial data
                 raise EnvoyPartialUpdate(
                     "Partial update, not all data was updated.",
-                    self.last_update_result,
+                    deepcopy(utrack.update_result),
                     data,
                 )
             self.data = data
