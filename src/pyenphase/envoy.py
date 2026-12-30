@@ -852,6 +852,12 @@ class Envoy:
         Probe should be used only once, after setup and authorization at the start of
         the communication. The update() method will call probe if not done prior.
 
+        With option :py:attr:`~pyenphase.const.EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE`
+        enabled, probe will not fallback to production alternatives if the production
+        endpoint fails while on firmware >= 8.0, and (CT are reported
+        or meters updater failed also). This to prevent fallback to incorrect data
+        and rather report a failed probe for later retry.
+
         :raises EnvoyProbeFailed: if no solar production data can be found on the Envoy.
             Solar production data is available in all Envoy models.
         :raises EnvoyClientClosedError: when aiohttp client is closed

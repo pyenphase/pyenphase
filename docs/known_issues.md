@@ -8,6 +8,8 @@ Available firmware versions differ per region or country. Although sequentially 
 
 Firmware release notes are available from the [Enphase installers resources webpage](https://enphase.com/installers/resources/documentation/communication?&f%5B0%5D=document%3A217). On the page select your country, device and type of document.
 
+(daily-outage-at-11-pm)=
+
 ## Daily Outage at 11 PM
 
 Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version.
@@ -16,7 +18,7 @@ Pyenphase uses retries when a request fails. Default retry setup is no more than
 
 If this 11 PM outage still results in errors, consider using the {py:meth}`pyenphase.Envoy.set_retry_policy` method to set a more relaxed retry scheme around that time.
 
-If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
+If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed. To force probe to fail rather then fallback to alternatives when the production endpoint fails, enable the {py:attr}`~pyenphase.const.EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE` [option](./envoy_options.md#enable_production_probe_raise) when setting up the {py:class}`~pyenphase.Envoy`. With this option enabled, metered Envoy with configured CT and on firmware >= 8.0 will let probe fail for later retry if the production endpoint fails.
 
 ## Incorrect CT Voltage
 
