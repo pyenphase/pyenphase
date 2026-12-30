@@ -95,6 +95,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
             # imeter_info sourced from is_metered in /info.
             # Only if actual meters are configered, as metered without CT have to fallback.
             # If meter updater failed take fail-safe position and raise to avoid incorrect data.
+            # but don't fail if we have a working endpoint already
             if (
                 not discovered_production
                 and self._common_properties.imeter_info
@@ -107,6 +108,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                     self._common_properties.envoy_options
                     & EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE
                 )
+                and not working_endpoints
             ):
                 _LOGGER.debug(
                     "Production endpoint on metered Envoy did not reply. Failing probe, fw %s, error %s",
