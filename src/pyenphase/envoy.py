@@ -1280,12 +1280,16 @@ class Envoy:
         see below example. It is also logged in debug mode. Each entry is a dict:
 
         - log: a descriptive log line that may contain following parts:
-            - 2 of 4:  number of processed updaters and total count of updaters
-            - done after 0.5/1.0: time the update took and total time used
-            - time left: 149.0 of 150: time left of overall time budget
-            - timeouts 0: number of timeout and deadlines that occurred
+            - done | failed | not-started: result of processing.
+            - took: 0.5/1.0: time the update took and total time used
             - result: 50: coverage (see above) after this updater completed
-            - not-started: updater was not processed, no further details
+            - updater count: 4 : number of updaters that are active after probe
+            - started: 2 : the actual number of updaters started before update ended
+            - of which success:     2, time-outs: 0 : number of started updaters that had success or timed out
+            - time left: 149.0 of 150: time left of overall time budget
+            - example:
+                done, took: 1.4/4.0, result: 50, updater count: 4, started: 2 of which success: 2,
+                time-outs: 0, time left: -1.0 of 3'
         - error: error description, only present if error occurred for the updater
         - status: result of processing:
             - done: made it to the end without issues

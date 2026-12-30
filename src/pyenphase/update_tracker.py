@@ -282,7 +282,7 @@ class EnvoyUpdateTracker:
         self.update_result.update({"coverage": self.coverage})
 
         self.done_at = time.monotonic()
-        result = f"done, {self._result}"
+        result = f"{self.track_updater['status']}, {self._result}"
         self.previous_done_at = self.done_at
         time_left = self.dead_line - self.done_at
         time_info = f", max_delay {self.max_delay}"
