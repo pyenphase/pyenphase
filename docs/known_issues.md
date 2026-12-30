@@ -8,6 +8,8 @@ Available firmware versions differ per region or country. Although sequentially 
 
 Firmware release notes are available from the [Enphase installers resources webpage](https://enphase.com/installers/resources/documentation/communication?&f%5B0%5D=document%3A217). On the page select your country, device and type of document.
 
+(daily-outage-at-11-pm)=
+
 ## Daily Outage at 11 PM
 
 Each day, shortly after 11 PM local Envoy time, the Envoy performs some internal resets and cleanups. These cause the Envoy to become unresponsive. How long this outage lasts, varies by hardware type and/or firmware version.

@@ -306,5 +306,5 @@ class EnvoyOptions(enum.IntFlag):
     #: When ENABLE_PRODUCTION_PROBE_RAISE is set, the mechanism will be enabled.
     #: Use it to prevent probe from falling back to other endpoints which leads
     #: to incorrect data for some envoy firmware and configurations. See
-    #: :ref:`the 11PM outage issues <daily-outage-at-11-pm>`.
+    #: :ref:`the 11PM outage issues.<daily-outage-at-11-pm>`
     ENABLE_PRODUCTION_PROBE_RAISE = enum.auto()
