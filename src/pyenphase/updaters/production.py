@@ -120,7 +120,7 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                 ) from e
             # let non-metered or older firmware fall back to other sources
             _LOGGER.debug(
-                "Production endpoint not found at %s, fw: %s, metered: %s/%s, feature disabled: %s, discovered: %s,  %s",
+                "Production endpoint not found at %s, fw: %s, metered: %s/%s, probe raise enabled: %s, discovered: %s, %s",
                 self.end_point,
                 self._envoy_version,
                 self._common_properties.imeter_info,
