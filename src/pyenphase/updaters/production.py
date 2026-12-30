@@ -84,13 +84,17 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                 self.end_point
             )
         except ENDPOINT_PROBE_EXCEPTIONS as e:
-            # Envoy metered with configured CT should not fallback to other production
-            # data sources but rather fail the probe. A probe during 11pm outage would
-            # otherwise cause inadvertent fall-back to incorrect data.
+            # With ENABLE_PRODUCTION_PROBE_RAISE set, Envoy metered with configured
+            # CT should not fallback to other production data sources but rather fail
+            # the probe. A probe during 11pm outage or Envoy restart would otherwise
+            # cause inadvertent fall-back to the V1 production reporting providing
+            # incorrect data for metered Envoy. Falling back to the /production
+            # endpoint would lead to loss of the phase data and avoided as well.
             # Guard this as starting with firmware 8.0.0. as meter data has been less
-            # reliable in older firmwares, if envoy is signalled as metered through imeter_info
-            # if actual meters are configered (exclude metered without CT) or fail-safe
-            # if meter updater failed as well.
+            # reliable in older firmwares. Verify if envoy is signalled as metered through
+            # imeter_info sourced from is_metered in /info.
+            # Only if actual meters are configered, as metered without CT have to fallback.
+            # If meter updater failed take fail-safe position and raise to avoid incorrect data.
             if (
                 not discovered_production
                 and self._common_properties.imeter_info
@@ -98,6 +102,10 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                 and (
                     self._common_properties.ct_meter_count
                     or not self._common_properties.meters_discovery_ran
+                )
+                and (
+                    self._common_properties.envoy_options
+                    & EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE
                 )
             ):
                 _LOGGER.debug(
@@ -110,11 +118,16 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                 ) from e
             # let non-metered or older firmware fall back to other sources
             _LOGGER.debug(
-                "Production endpoint not found at %s, fw: %s, metered: %s/%s, %s",
+                "Production endpoint not found at %s, fw: %s, metered: %s/%s, feature disabled: %s, discovered: %s,  %s",
                 self.end_point,
                 self._envoy_version,
                 self._common_properties.imeter_info,
                 self._common_properties.ct_meter_count,
+                bool(
+                    self._common_properties.envoy_options
+                    & EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE
+                ),
+                discovered_production,
                 e,
             )
             return None
@@ -166,6 +179,11 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                     if type_["type"] == "eim" and (
                         type_["activeCount"] or has_production_ct
                     ):
+                        _LOGGER.debug(
+                            "*** setting metering and production in first find, had production ct: %s",
+                            has_production_ct,
+                        )
+
                         self._supported_features |= SupportedFeatures.METERING
                         self._supported_features |= SupportedFeatures.PRODUCTION
                         if lines := type_.get("lines"):
@@ -178,6 +196,9 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                         and type_["type"] == "inverters"
                         and type_["activeCount"]
                     ):
+                        _LOGGER.debug(
+                            "*** setting production in production for inverters fallback"
+                        )
                         self._supported_features |= SupportedFeatures.PRODUCTION
                         break
 

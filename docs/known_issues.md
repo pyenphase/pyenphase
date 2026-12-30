@@ -16,7 +16,7 @@ Pyenphase uses retries when a request fails. Default retry setup is no more than
 
 If this 11 PM outage still results in errors, consider using the {py:meth}`pyenphase.Envoy.set_retry_policy` method to set a more relaxed retry scheme around that time.
 
-If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed.
+If a probe is performed during the outage, it may not find all endpoints and fallback to alternatives or not provide data for these at all. A repeated probe is needed as soon as the outage is passed. To force probe to fail rather then fallback to alternatives when the production endpoint fails, enable the :py:attr:`~pyenphase.const.EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE` option when setting up the :py:class:`~pyenphase.Envoy`. With this option enabled, metered Envoy with configured CT and on firmware >= 8.0 will let probe fail for later retry if the production endpoint fails.
 
 ## Incorrect CT Voltage
 

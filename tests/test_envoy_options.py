@@ -8,7 +8,6 @@ import pytest
 from aioresponses import aioresponses
 
 from pyenphase.const import (
-    ENDPOINT_URL_METERS,
     URL_PRODUCTION,
     URL_PRODUCTION_JSON,
     URL_PRODUCTION_V1,
@@ -62,29 +61,53 @@ def assert_api_v1(
 
 
 @pytest.mark.parametrize(
-    ("version"),
+    ("version", "fallback_version", "probe_raise", "reports_metering"),
     [
-        "8.3.5169_ACB_inventory",
-        "8.3.5289_modGone",
-    ],
-    ids=[
-        "no_solar",
-        "mod_gone",
+        # v8 with prod and cons ct
+        pytest.param("8.3.5169_ACB_inventory", "", False, False, id="acb_inventory_v8"),
+        # v8 has no cons ct
+        pytest.param("8.3.5289_modGone", "", False, False, id="mod_gone_v8"),
+        # v7 with prod and cons ct
+        pytest.param(
+            "8.3.5169_ACB_inventory", "7.99.99", False, False, id="acb_inventory_v7"
+        ),
+        # v7 has no cons ct
+        pytest.param("8.3.5289_modGone", "7.3.0", False, False, id="mod_gone_v7"),
+        # v8 with prod and cons ct, enable probe raise
+        pytest.param(
+            "8.3.5169_ACB_inventory", "", True, True, id="acb_inventory_v8_raise"
+        ),
+        # v8 has no cons ct, enable probe raise
+        pytest.param("8.3.5289_modGone", "", True, True, id="mod_gone_v8_raise"),
     ],
 )
 @pytest.mark.asyncio
 async def test_envoy_no_solar_option(
     version: str,
+    fallback_version: str,
+    probe_raise: bool,
+    reports_metering: bool,
     mock_aioresponse: aioresponses,
     test_client_session: aiohttp.ClientSession,
 ) -> None:
-    """Test NO_SOLAR envoy_options for pre and post V8 firmwares."""
+    """Test NO_SOLAR envoy_options."""
     start_7_firmware_mock(mock_aioresponse)
-    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    await prep_envoy(
+        mock_aioresponse,
+        "127.0.0.1",
+        version,
+        target_firmware=fallback_version or None,
+    )
     full_host = endpoint_path(version, "127.0.0.1")
-
-    # test standard mode with production data
-    envoy = await get_mock_envoy(test_client_session, v2_acb_mode=False)
+    raise_option = (
+        EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE if probe_raise else EnvoyOptions(0)
+    )
+    # test standard mode
+    envoy = await get_mock_envoy(
+        test_client_session,
+        v2_acb_mode=False,
+        envoy_options=raise_option,
+    )
 
     data = envoy.data
     assert data
@@ -109,12 +132,8 @@ async def test_envoy_no_solar_option(
         prod_json["production"][1]["whLifetime"], 0
     )
 
-    # in pre version 8.0.0 firmware
     # If no /production then verify fallback to /api/v1/production
-    mock_aioresponse.clear()
-    start_7_firmware_mock(mock_aioresponse)
-    await prep_envoy(mock_aioresponse, "127.0.0.1", version, "7.9.99")
-    envoy = await get_mock_envoy(test_client_session, update=False, v2_acb_mode=False)
+    # unless probe raise is set
     override_mock(
         mock_aioresponse,
         "get",
@@ -131,16 +150,25 @@ async def test_envoy_no_solar_option(
         payload=None,
         repeat=True,
     )
-
-    await envoy.probe()
-    data = await envoy.update()
-    assert data
+    did_raise = False
     v1_prod_json = await load_json_fixture(
         version, endpoint_fixture_file(URL_PRODUCTION_V1)
     )
-    assert_api_v1(data, v1_prod_json, present=True)
+    try:
+        await envoy.probe()
+        data = await envoy.update()
+        assert not envoy.supported_features & SupportedFeatures.METERING
+        assert envoy.supported_features & SupportedFeatures.PRODUCTION
+        assert envoy.supported_features & SupportedFeatures.CTMETERS
+        assert data
+        assert_api_v1(data, v1_prod_json, present=True)
+    except EnvoyProbeFailed:
+        did_raise = True
 
-    # Without any production endpoint probe will raise < 8.0.0 fw
+    # if probe raise is on it should raise and not raise if probe_raise is not on
+    assert (probe_raise and did_raise) or (not probe_raise and not did_raise)
+
+    # Without any production endpoint probe will raise because it did not find any production
     override_mock(
         mock_aioresponse,
         "get",
@@ -152,11 +180,22 @@ async def test_envoy_no_solar_option(
     with pytest.raises(EnvoyProbeFailed):
         await envoy.probe()
 
+    # if test expects metering for production updater reported it
+    # should be there and not of not expected
+    assert (
+        reports_metering and envoy.supported_features & SupportedFeatures.METERING
+    ) or (
+        not reports_metering
+        and not envoy.supported_features & SupportedFeatures.METERING
+    )
+    assert envoy.supported_features & SupportedFeatures.PRODUCTION
+    assert envoy.supported_features & SupportedFeatures.CTMETERS
+
     # In NO_SOLAR mode it can run without /production and /api/v1/production
     envoy = await get_mock_envoy(
         test_client_session,
         v2_acb_mode=False,
-        envoy_options=EnvoyOptions.NO_SOLAR,
+        envoy_options=EnvoyOptions.NO_SOLAR | raise_option,
     )
 
     data = envoy.data
@@ -215,61 +254,61 @@ async def test_envoy_no_solar_option(
     request_result = await envoy._json_request(URL_PRODUCTION_JSON, None)
     assert request_result == prod_json
 
-    # for >= 8.0.0 firmware
-    # if no /production then verify probe will raise
-    mock_aioresponse.clear()
+
+@pytest.mark.parametrize(
+    ("version",),
+    [
+        # v8 with prod and cons ct
+        pytest.param("8.3.5169_ACB_inventory", id="acb_inventory"),
+        # v8 has no cons ct
+        pytest.param("8.3.5289_modGone", id="mod_gone"),
+        # v8 with prod and cons ct, enable probe raise
+    ],
+)
+@pytest.mark.asyncio
+async def test_envoy_enable_production_probe_raise(
+    version: str,
+    mock_aioresponse: aioresponses,
+    test_client_session: aiohttp.ClientSession,
+) -> None:
+    """Test ENABLE_PRODUCTION_PROBE_RAISE."""
     start_7_firmware_mock(mock_aioresponse)
     await prep_envoy(mock_aioresponse, "127.0.0.1", version)
-    envoy = await get_mock_envoy(test_client_session, update=False, v2_acb_mode=False)
-    # if /production is available partial fallbacks should not raise
+    full_host = endpoint_path(version, "127.0.0.1")
+    raise_option = EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE
+
+    # test standard mode with production data
+    envoy = await get_mock_envoy(test_client_session, v2_acb_mode=False)
+
+    data = envoy.data
+    assert data
+    assert URL_PRODUCTION_JSON in data.raw
+    assert URL_PRODUCTION_V1 not in data.raw
+    assert SupportedFeatures.PRODUCTION in envoy.supported_features
+
+    # if no /production?details=1 then verify probe will not raise by default
     override_mock(
         mock_aioresponse,
         "get",
-        f"{full_host}{URL_PRODUCTION}",
+        f"{full_host}{URL_PRODUCTION_JSON}",
         status=404,
         payload=None,
         repeat=True,
     )
     await envoy.probe()
     data = await envoy.update()
+    assert SupportedFeatures.METERING in envoy.supported_features
     assert SupportedFeatures.PRODUCTION in envoy.supported_features
+    assert URL_PRODUCTION_JSON not in data.raw
+    assert URL_PRODUCTION in data.raw
+    assert URL_PRODUCTION_V1 not in data.raw
 
-    # if no /production then verify probe will raise
-    override_mock(
-        mock_aioresponse,
-        "get",
-        f"{full_host}{URL_PRODUCTION_JSON}",
-        status=404,
-        payload=None,
-        repeat=True,
-    )
-
-    with pytest.raises(EnvoyProbeFailed):
-        await envoy.probe()
-
-    # In NO_SOLAR mode it can run without /production and /api/v1/production
-    override_mock(
-        mock_aioresponse,
-        "get",
-        f"{full_host}{URL_PRODUCTION_V1}",
-        status=404,
-        payload=None,
-        repeat=True,
-    )
+    # enable probe raise
     envoy = await get_mock_envoy(
-        test_client_session,
-        v2_acb_mode=False,
-        envoy_options=EnvoyOptions.NO_SOLAR,
+        test_client_session, v2_acb_mode=False, update=False, envoy_options=raise_option
     )
-    data = await envoy.update()
-    assert SupportedFeatures.PRODUCTION not in envoy.supported_features
-    assert_api_v1(data, v1_prod_json, present=False)
 
     # if no /production then verify probe will raise
-    mock_aioresponse.clear()
-    start_7_firmware_mock(mock_aioresponse)
-    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
-    envoy = await get_mock_envoy(test_client_session, update=False, v2_acb_mode=False)
     override_mock(
         mock_aioresponse,
         "get",
@@ -278,19 +317,8 @@ async def test_envoy_no_solar_option(
         payload=None,
         repeat=True,
     )
+
     with pytest.raises(EnvoyProbeFailed):
         await envoy.probe()
 
-    # If meters also failed ct count will be zero,
-    # but /production should raise to avoid incorrect failback
-    # as is_metered is set.
-    override_mock(
-        mock_aioresponse,
-        "get",
-        f"{full_host}{ENDPOINT_URL_METERS}",
-        status=404,
-        payload=None,
-        repeat=True,
-    )
-    with pytest.raises(EnvoyProbeFailed):
-        await envoy.probe()
+    assert not envoy._supported_features

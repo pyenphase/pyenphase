@@ -297,3 +297,14 @@ class EnvoyOptions(enum.IntFlag):
     #: replacement of the v2_acb_mode parameter which will be removed in a
     #: future version. Currently either of the 2 enable methods can be used.
     V2_ACB_MODE = enum.auto()
+
+    #: Enables production updater probe to raise instead of returning `None`
+    #: when /production.json?details=1 fails, is_metered is set in /info,
+    #: firmware version >= 8.0 and ct are reported or the meter updater failed.
+    #: This to avoid fallback to degraded incorrect data if the Envoy is slow
+    #: or fails to reply for the endpoints, like during the 11pm outage.
+    #: When ENABLE_PRODUCTION_PROBE_RAISE is set, the mechanism will be enabled.
+    #: Use it to prevent probe from falling back to other endpoints which leads
+    #: to incorrect data for some envoy firmware and configurations. See
+    #: :ref:`the 11PM outage issues <daily-outage-at-11-pm>`.
+    ENABLE_PRODUCTION_PROBE_RAISE = enum.auto()

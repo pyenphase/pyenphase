@@ -108,6 +108,10 @@ class EnvoyMetersUpdater(EnvoyUpdater):
             if not meters_json or "error" in meters_json:
                 # Non metered Envoy return empty list
                 _LOGGER.debug("No CT Meters found")
+                if not meters_json:
+                    # no error but no ct data. signal we ran
+                    self.meters_discovery_ran = True
+                    self._set_common_properties()
                 return None
         # Set multiphase features so other providers/models can return phase data
         for meter in meters_json:
