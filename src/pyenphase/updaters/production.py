@@ -179,11 +179,6 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                     if type_["type"] == "eim" and (
                         type_["activeCount"] or has_production_ct
                     ):
-                        _LOGGER.debug(
-                            "*** setting metering and production in first find, had production ct: %s",
-                            has_production_ct,
-                        )
-
                         self._supported_features |= SupportedFeatures.METERING
                         self._supported_features |= SupportedFeatures.PRODUCTION
                         if lines := type_.get("lines"):
@@ -196,9 +191,6 @@ class EnvoyProductionUpdater(EnvoyUpdater):
                         and type_["type"] == "inverters"
                         and type_["activeCount"]
                     ):
-                        _LOGGER.debug(
-                            "*** setting production in production for inverters fallback"
-                        )
                         self._supported_features |= SupportedFeatures.PRODUCTION
                         break
 
