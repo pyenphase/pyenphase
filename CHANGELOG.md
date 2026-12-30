@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v6.2.1 (2026-12-30)
+
+### Bug Fixes
+
+- Probe for metered with CT should not fallback to v1 but fail probe.
+  ([#576](https://github.com/pyenphase/pyenphase/pull/576),
+  [`5cc19a7`](https://github.com/pyenphase/pyenphase/commit/5cc19a756ae522d1f1c2f3e40bbe845196f20bd2))
+
+
 ## v6.2.0 (2026-12-28)
 
 ### Features
