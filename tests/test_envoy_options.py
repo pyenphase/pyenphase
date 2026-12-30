@@ -262,24 +262,50 @@ async def test_envoy_no_solar_option(
         "version",
         "fallback_version",
         "should_raise",
+        "test_with_prod_json_fail",
+        "test_with_prod_fail",
         "test_with_meters_fail",
         "test_disabled_ct",
+        "test_disabled_prod_ct",
         "features",
     ),
     [
         # v8 with prod and cons ct
         pytest.param(
-            "8.3.5169_ACB_inventory", "", True, False, False, None, id="acb_inventory"
+            "8.3.5169_ACB_inventory",
+            "",  # "fallback_version",
+            True,  ## "should_raise",
+            True,  # # "test_with_prod_json_fail"
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
+            None,
+            id="acb_inventory",
         ),
         # v8 has no cons ct
-        pytest.param("8.3.5289_modGone", "", True, False, False, None, id="mod_gone"),
+        pytest.param(
+            "8.3.5289_modGone",
+            "",  # "fallback_version",
+            True,  # "should_raise",
+            True,  # "test_with_prod_json_fail",
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
+            None,
+            id="mod_gone",
+        ),
         # v7 with prod and cons ct
         pytest.param(
             "8.3.5169_ACB_inventory",
-            "7.99.99",
-            False,
-            False,
-            False,
+            "7.99.99",  # "fallback_version",
+            False,  # "should_raise",
+            True,  # "test_with_prod_json_fail",
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
             SupportedFeatures.INVERTERS
             | SupportedFeatures.METERING
             | SupportedFeatures.TOTAL_CONSUMPTION
@@ -294,10 +320,13 @@ async def test_envoy_no_solar_option(
         # v7 has no cons ct
         pytest.param(
             "8.3.5289_modGone",
-            "7.3.1",
-            False,
-            False,
-            False,
+            "7.3.1",  # "fallback_version",
+            False,  # "should_raise",
+            True,  # "test_with_prod_json_fail",
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
             SupportedFeatures.INVERTERS
             | SupportedFeatures.METERING
             | SupportedFeatures.PRODUCTION
@@ -309,30 +338,97 @@ async def test_envoy_no_solar_option(
         # v8 with prod and cons ct with failing meters
         pytest.param(
             "8.3.5169_ACB_inventory",
-            "",
-            True,
-            True,
-            False,
+            "",  # "fallback_version",
+            True,  # "should_raise",
+            True,  # "test_with_prod_json_fail",
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
             None,
             id="acb_inventory_mtr",
         ),
         # v8 has no cons ct with failing meters
         pytest.param(
-            "8.3.5289_modGone", "", True, True, False, None, id="mod_gone_mtr"
+            "8.3.5289_modGone",
+            "",  # "fallback_version",
+            True,  # "should_raise",
+            True,  # "test_with_prod_json_fail",
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
+            None,
+            id="mod_gone_mtr",
         ),
         # v8 with removed ct
         pytest.param(
             "8.3.5289_modGone",
-            "",
-            False,
-            True,
-            True,
+            "",  # "fallback_version",
+            False,  # "should_raise",
+            True,  # "test_with_prod_json_fail",
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            True,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
             SupportedFeatures.INVERTERS
             | SupportedFeatures.METERING
             | SupportedFeatures.PRODUCTION
             | SupportedFeatures.TARIFF
             | SupportedFeatures.DETAILED_INVERTERS,
             id="mod_gone_nomtr",
+        ),
+        # v8 with production.json ok /production not
+        pytest.param(
+            "8.3.5289_modGone",
+            "",  # "fallback_version",
+            False,  # "should_raise",
+            False,  # "test_with_prod_json_fail",
+            True,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
+            SupportedFeatures.INVERTERS
+            | SupportedFeatures.METERING
+            | SupportedFeatures.PRODUCTION
+            | SupportedFeatures.CTMETERS
+            | SupportedFeatures.TARIFF
+            | SupportedFeatures.DETAILED_INVERTERS,
+            id="mod_gone_noprdjson",
+        ),
+        pytest.param(
+            "8.2.4264_metered_noct",
+            "",  # "fallback_version",
+            False,  # "should_raise",
+            True,  # "test_with_prod_json_fail",
+            False,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            False,  # "test_disabled_prod_ct",
+            SupportedFeatures.INVERTERS
+            | SupportedFeatures.PRODUCTION
+            | SupportedFeatures.TARIFF,
+            id="mtr_noct",
+        ),
+        # Consumption CT only, eim production activeCount: 0, /production returns 404
+        pytest.param(
+            "8.3.5169_ACB_inventory",
+            "",  # "fallback_version",
+            False,  # "should_raise",
+            False,  # "test_with_prod_json_fail",
+            True,  # "test_with_prod_fail",
+            False,  # "test_with_meters_fail",
+            False,  # "test_disabled_ct",
+            True,  # "test_disabled_prod_ct",
+            SupportedFeatures.INVERTERS
+            | SupportedFeatures.TOTAL_CONSUMPTION
+            | SupportedFeatures.NET_CONSUMPTION
+            | SupportedFeatures.PRODUCTION
+            | SupportedFeatures.TARIFF
+            | SupportedFeatures.CTMETERS
+            | SupportedFeatures.ACB
+            | SupportedFeatures.DETAILED_INVERTERS,
+            id="mtr_consct_actcount0",
         ),
     ],
 )
@@ -342,8 +438,11 @@ async def test_envoy_enable_production_probe_raise(
     fallback_version: str,
     should_raise: bool,
     features: SupportedFeatures,
+    test_with_prod_json_fail: bool,
+    test_with_prod_fail: bool,
     test_with_meters_fail: bool,
     test_disabled_ct: bool,
+    test_disabled_prod_ct: bool,
     mock_aioresponse: aioresponses,
     test_client_session: aiohttp.ClientSession,
 ) -> None:
@@ -363,6 +462,13 @@ async def test_envoy_enable_production_probe_raise(
     if test_disabled_ct:
         meter_json[0]["state"] = "disabled"
         meter_json[1]["state"] = "disabled"
+    prod_json = None
+    if test_disabled_prod_ct:
+        prod_json = await load_json_fixture(
+            version, endpoint_fixture_file(URL_PRODUCTION_JSON)
+        )
+        meter_json[0]["state"] = "disabled"
+        prod_json["production"][1]["activeCount"] = 0
 
     # test standard mode with production data
     envoy = await get_mock_envoy(test_client_session, v2_acb_mode=False)
@@ -373,6 +479,7 @@ async def test_envoy_enable_production_probe_raise(
     assert URL_PRODUCTION_V1 not in data.raw
     assert SupportedFeatures.PRODUCTION in envoy.supported_features
 
+    # prep requested test
     if test_with_meters_fail:
         override_mock(
             mock_aioresponse,
@@ -382,7 +489,7 @@ async def test_envoy_enable_production_probe_raise(
             payload=None,
             repeat=True,
         )
-    if test_disabled_ct:
+    if test_disabled_ct or test_disabled_prod_ct:
         override_mock(
             mock_aioresponse,
             "get",
@@ -391,51 +498,52 @@ async def test_envoy_enable_production_probe_raise(
             payload=meter_json,
             repeat=True,
         )
-
-    # if no /production?details=1 then verify probe will not raise by default
-    override_mock(
-        mock_aioresponse,
-        "get",
-        f"{full_host}{URL_PRODUCTION_JSON}",
-        status=404,
-        payload=None,
-        repeat=True,
-    )
-
-    override_mock(
-        mock_aioresponse,
-        "get",
-        f"{full_host}{URL_PRODUCTION_JSON}",
-        status=404,
-        payload=None,
-        repeat=True,
-    )
-    await envoy.probe()
-    data = await envoy.update()
-    assert SupportedFeatures.METERING in envoy.supported_features
-    assert SupportedFeatures.PRODUCTION in envoy.supported_features
-    assert URL_PRODUCTION_JSON not in data.raw
-    assert URL_PRODUCTION in data.raw
-    assert URL_PRODUCTION_V1 not in data.raw
-
-    # enable probe raise
+    if test_with_prod_json_fail:
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}{URL_PRODUCTION_JSON}",
+            status=404,
+            payload=None,
+            repeat=True,
+        )
+    if test_disabled_prod_ct:
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}{URL_PRODUCTION_JSON}",
+            status=200,
+            payload=prod_json,
+            repeat=True,
+        )
+    if test_with_prod_fail:
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}{URL_PRODUCTION}",
+            status=404,
+            payload=None,
+            repeat=True,
+        )
+    # enable probe raise if requested for test
     envoy = await get_mock_envoy(
         test_client_session, v2_acb_mode=False, update=False, envoy_options=raise_option
-    )
-
-    # if no /production then verify probe will raise
-    override_mock(
-        mock_aioresponse,
-        "get",
-        f"{full_host}{URL_PRODUCTION_JSON}",
-        status=404,
-        payload=None,
-        repeat=True,
     )
 
     did_raise = False
     try:
         await envoy.probe()
+        data = await envoy.update()
+        assert (test_with_prod_json_fail and URL_PRODUCTION_JSON not in data.raw) or (
+            not test_with_prod_json_fail and URL_PRODUCTION_JSON in data.raw
+        )
+        assert (test_with_prod_fail and URL_PRODUCTION not in data.raw) or (
+            not test_with_prod_fail and URL_PRODUCTION in data.raw
+        )
+        assert (test_disabled_prod_ct and URL_PRODUCTION_V1 in data.raw) or (
+            not test_disabled_prod_ct and URL_PRODUCTION_V1 not in data.raw
+        )
+
     except EnvoyProbeFailed:
         did_raise = True
 
