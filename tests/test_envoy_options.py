@@ -270,12 +270,12 @@ async def test_envoy_no_solar_option(
         "features",
     ),
     [
-        # v8 with prod and cons ct
+        # v8 with prod and cons ct, prod fail should raise
         pytest.param(
             "8.3.5169_ACB_inventory",
             "",  # "fallback_version",
-            True,  ## "should_raise",
-            True,  # # "test_with_prod_json_fail"
+            True,  # "should_raise",
+            True,  # "test_with_prod_json_fail"
             False,  # "test_with_prod_fail",
             False,  # "test_with_meters_fail",
             False,  # "test_disabled_ct",
@@ -283,7 +283,7 @@ async def test_envoy_no_solar_option(
             None,
             id="acb_inventory",
         ),
-        # v8 has no cons ct
+        # v8 has no cons ct, prod fail should raise
         pytest.param(
             "8.3.5289_modGone",
             "",  # "fallback_version",
@@ -296,7 +296,7 @@ async def test_envoy_no_solar_option(
             None,
             id="mod_gone",
         ),
-        # v7 with prod and cons ct
+        # v7 with prod and cons ct, prod fail noraise
         pytest.param(
             "8.3.5169_ACB_inventory",
             "7.99.99",  # "fallback_version",
@@ -317,7 +317,7 @@ async def test_envoy_no_solar_option(
             | SupportedFeatures.DETAILED_INVERTERS,
             id="acb_inventory_v7",
         ),
-        # v7 has no cons ct
+        # v7 has no cons ct, prod fail no raise
         pytest.param(
             "8.3.5289_modGone",
             "7.3.1",  # "fallback_version",
@@ -335,33 +335,33 @@ async def test_envoy_no_solar_option(
             | SupportedFeatures.DETAILED_INVERTERS,
             id="mod_gone_v7",
         ),
-        # v8 with prod and cons ct with failing meters
+        # v8 with prod and cons ct with both prod and meters fail should raise
         pytest.param(
             "8.3.5169_ACB_inventory",
             "",  # "fallback_version",
             True,  # "should_raise",
             True,  # "test_with_prod_json_fail",
             False,  # "test_with_prod_fail",
-            False,  # "test_with_meters_fail",
+            True,  # "test_with_meters_fail",
             False,  # "test_disabled_ct",
             False,  # "test_disabled_prod_ct",
             None,
             id="acb_inventory_mtr",
         ),
-        # v8 has no cons ct with failing meters
+        # v8 has no cons ct with both prod and meters fail should raise
         pytest.param(
             "8.3.5289_modGone",
             "",  # "fallback_version",
             True,  # "should_raise",
             True,  # "test_with_prod_json_fail",
             False,  # "test_with_prod_fail",
-            False,  # "test_with_meters_fail",
+            True,  # "test_with_meters_fail",
             False,  # "test_disabled_ct",
             False,  # "test_disabled_prod_ct",
             None,
             id="mod_gone_mtr",
         ),
-        # v8 with removed ct
+        # v8 with removed ct, failed prod, disabled ct no raise
         pytest.param(
             "8.3.5289_modGone",
             "",  # "fallback_version",
@@ -378,7 +378,7 @@ async def test_envoy_no_solar_option(
             | SupportedFeatures.DETAILED_INVERTERS,
             id="mod_gone_nomtr",
         ),
-        # v8 with production.json ok /production not
+        # v8 with production.json ok /production fail, no raise
         pytest.param(
             "8.3.5289_modGone",
             "",  # "fallback_version",
@@ -396,6 +396,7 @@ async def test_envoy_no_solar_option(
             | SupportedFeatures.DETAILED_INVERTERS,
             id="mod_gone_noprdjson",
         ),
+        # v8 no ct, prod fail, no raise
         pytest.param(
             "8.2.4264_metered_noct",
             "",  # "fallback_version",
@@ -410,7 +411,7 @@ async def test_envoy_no_solar_option(
             | SupportedFeatures.TARIFF,
             id="mtr_noct",
         ),
-        # Consumption CT only, eim production activeCount: 0, /production returns 404
+        # Consumption CT only, eim production activeCount: 0, /production returns 404, no raise
         pytest.param(
             "8.3.5169_ACB_inventory",
             "",  # "fallback_version",
