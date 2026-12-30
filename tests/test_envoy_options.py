@@ -8,6 +8,7 @@ import pytest
 from aioresponses import aioresponses
 
 from pyenphase.const import (
+    ENDPOINT_URL_METERS,
     URL_PRODUCTION,
     URL_PRODUCTION_JSON,
     URL_PRODUCTION_V1,
@@ -24,6 +25,7 @@ from .common import (
     endpoint_path,
     get_mock_envoy,
     load_json_fixture,
+    load_json_list_fixture,
     override_mock,
     prep_envoy,
     start_7_firmware_mock,
@@ -256,26 +258,111 @@ async def test_envoy_no_solar_option(
 
 
 @pytest.mark.parametrize(
-    ("version",),
+    (
+        "version",
+        "fallback_version",
+        "should_raise",
+        "test_with_meters_fail",
+        "test_disabled_ct",
+        "features",
+    ),
     [
         # v8 with prod and cons ct
-        pytest.param("8.3.5169_ACB_inventory", id="acb_inventory"),
+        pytest.param(
+            "8.3.5169_ACB_inventory", "", True, False, False, None, id="acb_inventory"
+        ),
         # v8 has no cons ct
-        pytest.param("8.3.5289_modGone", id="mod_gone"),
-        # v8 with prod and cons ct, enable probe raise
+        pytest.param("8.3.5289_modGone", "", True, False, False, None, id="mod_gone"),
+        # v7 with prod and cons ct
+        pytest.param(
+            "8.3.5169_ACB_inventory",
+            "7.99.99",
+            False,
+            False,
+            False,
+            SupportedFeatures.INVERTERS
+            | SupportedFeatures.METERING
+            | SupportedFeatures.TOTAL_CONSUMPTION
+            | SupportedFeatures.NET_CONSUMPTION
+            | SupportedFeatures.PRODUCTION
+            | SupportedFeatures.TARIFF
+            | SupportedFeatures.CTMETERS
+            | SupportedFeatures.ACB
+            | SupportedFeatures.DETAILED_INVERTERS,
+            id="acb_inventory_v7",
+        ),
+        # v7 has no cons ct
+        pytest.param(
+            "8.3.5289_modGone",
+            "7.3.1",
+            False,
+            False,
+            False,
+            SupportedFeatures.INVERTERS
+            | SupportedFeatures.METERING
+            | SupportedFeatures.PRODUCTION
+            | SupportedFeatures.TARIFF
+            | SupportedFeatures.CTMETERS
+            | SupportedFeatures.DETAILED_INVERTERS,
+            id="mod_gone_v7",
+        ),
+        # v8 with prod and cons ct with failing meters
+        pytest.param(
+            "8.3.5169_ACB_inventory",
+            "",
+            True,
+            True,
+            False,
+            None,
+            id="acb_inventory_mtr",
+        ),
+        # v8 has no cons ct with failing meters
+        pytest.param(
+            "8.3.5289_modGone", "", True, True, False, None, id="mod_gone_mtr"
+        ),
+        # v8 with removed ct
+        pytest.param(
+            "8.3.5289_modGone",
+            "",
+            False,
+            True,
+            True,
+            SupportedFeatures.INVERTERS
+            | SupportedFeatures.METERING
+            | SupportedFeatures.PRODUCTION
+            | SupportedFeatures.TARIFF
+            | SupportedFeatures.DETAILED_INVERTERS,
+            id="mod_gone_nomtr",
+        ),
     ],
 )
 @pytest.mark.asyncio
 async def test_envoy_enable_production_probe_raise(
     version: str,
+    fallback_version: str,
+    should_raise: bool,
+    features: SupportedFeatures,
+    test_with_meters_fail: bool,
+    test_disabled_ct: bool,
     mock_aioresponse: aioresponses,
     test_client_session: aiohttp.ClientSession,
 ) -> None:
     """Test ENABLE_PRODUCTION_PROBE_RAISE."""
     start_7_firmware_mock(mock_aioresponse)
-    await prep_envoy(mock_aioresponse, "127.0.0.1", version)
+    await prep_envoy(
+        mock_aioresponse,
+        "127.0.0.1",
+        version,
+        target_firmware=fallback_version or None,
+    )
     full_host = endpoint_path(version, "127.0.0.1")
     raise_option = EnvoyOptions.ENABLE_PRODUCTION_PROBE_RAISE
+    meter_json = await load_json_list_fixture(
+        version, endpoint_fixture_file(ENDPOINT_URL_METERS)
+    )
+    if test_disabled_ct:
+        meter_json[0]["state"] = "disabled"
+        meter_json[1]["state"] = "disabled"
 
     # test standard mode with production data
     envoy = await get_mock_envoy(test_client_session, v2_acb_mode=False)
@@ -286,7 +373,35 @@ async def test_envoy_enable_production_probe_raise(
     assert URL_PRODUCTION_V1 not in data.raw
     assert SupportedFeatures.PRODUCTION in envoy.supported_features
 
+    if test_with_meters_fail:
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}{ENDPOINT_URL_METERS}",
+            status=404,
+            payload=None,
+            repeat=True,
+        )
+    if test_disabled_ct:
+        override_mock(
+            mock_aioresponse,
+            "get",
+            f"{full_host}{ENDPOINT_URL_METERS}",
+            status=200,
+            payload=meter_json,
+            repeat=True,
+        )
+
     # if no /production?details=1 then verify probe will not raise by default
+    override_mock(
+        mock_aioresponse,
+        "get",
+        f"{full_host}{URL_PRODUCTION_JSON}",
+        status=404,
+        payload=None,
+        repeat=True,
+    )
+
     override_mock(
         mock_aioresponse,
         "get",
@@ -318,7 +433,12 @@ async def test_envoy_enable_production_probe_raise(
         repeat=True,
     )
 
-    with pytest.raises(EnvoyProbeFailed):
+    did_raise = False
+    try:
         await envoy.probe()
+    except EnvoyProbeFailed:
+        did_raise = True
 
-    assert not envoy._supported_features
+    assert (should_raise and did_raise) or (not should_raise and not did_raise)
+
+    assert envoy._supported_features == features
