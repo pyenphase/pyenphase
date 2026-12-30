@@ -309,6 +309,7 @@ class EnvoyOptions(enum.IntFlag):
     #: :ref:`the 11PM outage issues.<daily-outage-at-11-pm>`
     ENABLE_PRODUCTION_PROBE_RAISE = enum.auto()
 
+
 class RetryElements(enum.StrEnum):
     """Dict keys for retry policy result."""
 
@@ -319,4 +320,3 @@ class RetryElements(enum.StrEnum):
     STOP_BEFORE = "stop_before"  #: stop_before is active
     CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
     LIMIT_UPDATE_TO_DELAY = "limit_update_to_delay"  #: Use max_delay as overall time limit for :py:meth:`pyenphase.Envoy.update` call if continue_update is on
-
