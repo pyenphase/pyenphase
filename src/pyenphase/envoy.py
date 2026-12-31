@@ -243,6 +243,8 @@ class Envoy:
         self._request_last_elapsed: float = 0.0
         self._request_last_endpoint: str = ""
         self._request_last_on_deadline: bool = False
+        self._request_last_max_delay: int | float = 0
+        self._request_last_max_attempts: int = 0
         self._envoy_options: EnvoyOptions = envoy_options
         if v2_acb_mode:
             self._envoy_options |= EnvoyOptions.V2_ACB_MODE
@@ -481,6 +483,8 @@ class Envoy:
             original_delay := request_max_delay.get(self._request_max_delay)
         )
         max_attempts: int = request_max_attempts.get(self._request_max_attempts)
+        self._request_last_max_delay = max_delay
+        self._request_last_max_attempts = max_attempts
 
         now = time.monotonic()
         # if update set request_on_deadline then make sure
@@ -656,6 +660,8 @@ class Envoy:
             - "attempt_number": int,
             - "delay_since_first_attempt": float
             - "on_deadline": bool,
+            - "max_delay": int | float,
+            - "max_attempts": int,
 
 
         :return: dict
@@ -666,6 +672,8 @@ class Envoy:
             "attempt_number": self._request_last_attempts,
             "delay_since_first_attempt": self._request_last_elapsed,
             "on_deadline": self._request_last_on_deadline,
+            "max_delay": self._request_last_max_delay,
+            "max_attempts": self._request_last_max_attempts,
         }
 
     async def _request(

@@ -177,12 +177,14 @@ class EnvoyUpdateTracker:
         token_max_delay = request_max_delay.set(self.max_delay)
         token_max_attempts = request_max_attempts.set(self.max_attempts)
 
-        yield
-
-        request_on_deadline.reset(token_on_deadline)
-        request_deadline.reset(token_deadline)
-        request_max_delay.reset(token_max_delay)
-        request_max_attempts.reset(token_max_attempts)
+        # make sure to reset contextvars on error
+        try:
+            yield
+        finally:
+            request_on_deadline.reset(token_on_deadline)
+            request_deadline.reset(token_deadline)
+            request_max_delay.reset(token_max_delay)
+            request_max_attempts.reset(token_max_attempts)
 
         if not self._updater_failed:
             """Register active updater as successfully done."""

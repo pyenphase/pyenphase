@@ -1267,6 +1267,20 @@ async def test_retry_policy_with_continue_update(
 
     assert "CancelledError" in envoy.diagnostics["update_failure_history"][-1]["error"]
 
+    # previous update failed, verify request does not use stale contextvars
+    envoy.set_retry_policy(
+        max_delay=DEFAULT_MAX_REQUEST_DELAY,
+        max_attempts=DEFAULT_MAX_REQUEST_ATTEMPTS,
+    )
+    result = await envoy.request(endpoint=URL_PRODUCTION_JSON)
+    stats = envoy.last_request_statistics
+    assert not stats["on_deadline"]
+    assert stats["attempt_number"] == 1
+    assert stats["max_attempts"] == DEFAULT_MAX_REQUEST_ATTEMPTS
+    assert stats["max_delay"] == DEFAULT_MAX_REQUEST_DELAY
+
+    current_stats = envoy.last_request_statistics
+
     envoy.set_retry_policy(
         max_delay=20,
         continue_update=False,
@@ -1279,7 +1293,6 @@ async def test_retry_policy_with_continue_update(
     # test EnvoyDeadlineExceeded is handled if not continue_request
     with (
         patch("time.monotonic", side_effect=itertools.count(start=100, step=1)),
-        # patch.object(envoy, "request", side_effect=EnvoyDeadlineExceeded),
         patch(
             "pyenphase.envoy.EnvoyMetersUpdater.update",
             side_effect=EnvoyDeadlineExceeded(
@@ -1292,6 +1305,9 @@ async def test_retry_policy_with_continue_update(
         ),
     ):
         data = await envoy.update()
+
+    # update never started a requests, stats are unchanged
+    assert envoy.last_request_statistics == current_stats
 
     envoy.set_retry_policy(
         max_delay=3,
@@ -1320,8 +1336,8 @@ async def test_retry_policy_with_continue_update(
     assert envoy.last_update_result["updaters"] == {}
     assert envoy.last_update_result["settings"] == envoy.set_retry_policy()
     assert envoy.last_update_result["error"] == "No updaters registered"
-    stats = envoy.last_request_statistics
-    assert stats["on_deadline"]
+    # update never started a requests, stats are unchanged
+    assert envoy.last_request_statistics == current_stats
 
     # test stop_after_delay is used
     envoy.set_retry_policy(
