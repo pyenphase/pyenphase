@@ -164,6 +164,8 @@ if partial_update:
 
 ```{note}
 When using update() as a first discovery call after the Probe call or with Probe called from update(), do not use it with `continue_update` enabled as there is no way to distinguish between unavailable endpoints and endpoints that temporarily timed-out. Both will have `None` or `{}` in their data records.
+
+Also be aware that the time needed for a Probe call from update() is not included in the timeout guards. Probe will continue with next updaters on timeout, to identify all available endpoints. Its run may far exceed settings for update.
 ```
 
 ### Diagnostics
