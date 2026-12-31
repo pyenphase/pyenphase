@@ -1122,3 +1122,8 @@ async def test_with_3_17_3_firmware_zero_production(
     # Now update should fail with poor data quality
     with pytest.raises(EnvoyPoorDataQuality):
         await envoy.update()
+
+    assert (
+        envoy.diagnostics["update_failure_history"][-1]["error"]
+        == "Poor Data Quality: FW 3.x production all zero at startup"
+    )

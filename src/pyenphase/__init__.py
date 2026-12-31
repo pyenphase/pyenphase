@@ -12,6 +12,7 @@ from .exceptions import (
     EnvoyFirmwareCheckError,
     EnvoyFirmwareFatalCheckError,
     EnvoyHTTPStatusError,
+    EnvoyPartialUpdate,
     EnvoyPoorDataQuality,
     EnvoyProbeFailed,
 )
@@ -47,6 +48,7 @@ __all__ = (
     "EnvoyAuthenticationError",
     "EnvoyAuthenticationRequired",
     "EnvoyHTTPStatusError",
+    "EnvoyPartialUpdate",
     "EnvoyProbeFailed",
     "EnvoyFeatureNotAvailable",
     "EnvoyPoorDataQuality",

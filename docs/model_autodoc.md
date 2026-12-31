@@ -47,6 +47,15 @@
 ```
 
 ```{eval-rst}
+.. autoclass:: pyenphase.update_tracker.EnvoyUpdateTracker
+  :members:
+  :undoc-members:
+  :show-inheritance:
+  :member-order: alphabetical
+  :class-doc-from: init
+```
+
+```{eval-rst}
 .. autoclass:: pyenphase.EnvoyData
   :members:
   :undoc-members:

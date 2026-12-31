@@ -308,3 +308,15 @@ class EnvoyOptions(enum.IntFlag):
     #: to incorrect data for some envoy firmware and configurations. See
     #: :ref:`the 11PM outage issues.<daily-outage-at-11-pm>`
     ENABLE_PRODUCTION_PROBE_RAISE = enum.auto()
+
+
+class RetryElements(enum.StrEnum):
+    """Dict keys for retry policy result."""
+
+    TIMEOUT = "timeout"  #: timeout in effect
+    MAX_ATTEMPTS = "max_attempts"  #: maximum attempts for a retry
+    MAX_DELAY = "max_delay"  #: maximum elapsed time for retrying
+    WAIT_MULTIPLIER = "wait_multiplier"  #: wait multiplier value
+    STOP_BEFORE = "stop_before"  #: stop_before is active
+    CONTINUE_UPDATE = "continue_update"  #: :py:meth:`pyenphase.Envoy.update` may continue on next on timeout
+    LIMIT_UPDATE_TO_DELAY = "limit_update_to_delay"  #: Use max_delay as overall time limit for :py:meth:`pyenphase.Envoy.update` call if continue_update is on
