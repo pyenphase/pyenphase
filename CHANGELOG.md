@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v6.3.0 (2026-12-31)
+
+### Features
+
+- Add option to let update() continue with next updater on timeout
+  ([#559](https://github.com/pyenphase/pyenphase/pull/559),
+  [`284565e`](https://github.com/pyenphase/pyenphase/commit/284565e8c09b0b9b092306eb5a4812ae670bae4f))
+
+
 ## v6.2.1 (2026-12-30)
 
 ### Bug Fixes
