@@ -172,16 +172,6 @@ def get_updaters() -> list[type[EnvoyUpdater]]:
     return UPDATERS
 
 
-# # signals request() must check if time deadline is not exceeded before executing the request
-# request_on_deadline: ContextVar[bool] = ContextVar("request_on_deadline", default=False)
-# # if request on deadline is set, use this value as the deadline, used by update()
-# request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0)
-# # override for request max_delay
-# request_max_delay: ContextVar[int | float] = ContextVar("request_max_delay")
-# # override for request max_attempts
-# request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
-
-
 class Envoy:
     """Class for communicating with an envoy."""
 
