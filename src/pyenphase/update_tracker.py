@@ -3,7 +3,9 @@
 import logging
 import time
 from collections import deque
-from contextvars import ContextVar, Token
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import aiohttp
@@ -20,6 +22,16 @@ from .utilities import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# ContextVars for :py:meth:`pyenphase.Envoy.request` retry policy overrides
+# signals request() must check if time deadline is not exceeded before executing the request
+request_on_deadline: ContextVar[bool] = ContextVar("request_on_deadline", default=False)
+# if request on deadline is set, use this value as the deadline, used by update()
+request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0)
+# override for request max_delay
+request_max_delay: ContextVar[int | float] = ContextVar("request_max_delay")
+# override for request max_attempts
+request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
 
 
 class EnvoyUpdateTracker:
@@ -108,16 +120,9 @@ class EnvoyUpdateTracker:
         self.updaters_successful = 0
         self.updaters_timed_out = 0
 
-        self._request_on_deadline: ContextVar[bool]
-        self._token_on_deadline: Token[Any]
-        self._request_deadline: ContextVar[float]
-        self._token_deadline: Token[Any]
-        self._request_max_delay: ContextVar[int | float]
-        self._token_max_delay: Token[Any]
-        self._request_max_attempts: ContextVar[int]
-        self._token_max_attempts: Token[Any]
         self.track_updater: dict[str, Any] = {}
         self._updater: str = ""
+        self._updater_failed: bool = False
 
         self.done_at: float = 0
 
@@ -125,83 +130,66 @@ class EnvoyUpdateTracker:
         self.partial: bool = False
         self.all_timed_out: bool = False
 
-    def updater_loop_prep(self, updaters: list[EnvoyUpdater]) -> None:
+    @contextmanager
+    def request_overrides(
+        self, updater: EnvoyUpdater, updaters: list[EnvoyUpdater]
+    ) -> Generator[Any, Any, Any]:
         """
-        Prepare collection starting values. This
-        parts executes after any Probe is done so
-        count of updaters is established.
-
-        """
-        self.update_start = self.previous_done_at = time.monotonic()
-        self.dead_line = self.max_delay + self.update_start
-        self.updaters_count = len(updaters)
-        # initial not-started for each updater
-        self.update_result["updaters"].update(
-            {
-                type(updater).__name__: {
-                    "status": "not-started",
-                    "log": "not-started",
-                }
-                for updater in updaters
-            }
-        )
-
-    def updater_start(
-        self,
-        updater: EnvoyUpdater,
-        request_on_deadline: ContextVar[bool],
-        request_deadline: ContextVar[float],
-        request_max_delay: ContextVar[int | float],
-        request_max_attempts: ContextVar[int],
-    ) -> None:
-        """
-        Register updater as tracked one to be started, right before
-        it's update is called. Will set contextVars used by
-        :py:meth:`~pyenphase.Envoy.request` for overrides of the retry
-        policy settings. See :any:`update_retry_policies_doc` documentation
+        Context manager for updater update calls.
+        Registers updater as tracked one. Sets contextVars
+        used by :py:meth:`~pyenphase.Envoy.request` for override
+        of the retry policy settings.
+        See :any:`update_retry_policies_doc` documentation
         for details.
 
         :param updater: updater that will be called
-        :param request_on_deadline: contextVar where to set request override
-            for request_on_deadline
-        :param request_deadline: contextVar where to set request override
-            for request_deadline
-        :param request_max_delay: contextVar where to set request override
-            for max_delay
-        :param request_max_attempts: contextVar where to set request override
-            for max_attempts
+        :param updaters: list of updaters
         """
         self._updater = type(updater).__name__
-        self._request_on_deadline = request_on_deadline
-        self._request_deadline = request_deadline
-        self._request_max_delay = request_max_delay
-        self._request_max_attempts = request_max_attempts
-
-        # prepare the contextVars that will pass the retry policy
-        # settings to request method. It's the updater that calls
-        # request, not us, so we use contectVars.
-        self._token_on_deadline = self._request_on_deadline.set(
-            self.continue_update and self.update_on_deadline
-        )
-        self._token_deadline = self._request_deadline.set(
-            self.dead_line if (self.continue_update and self.update_on_deadline) else 0
-        )
-        self._token_max_delay = self._request_max_delay.set(self.max_delay)
-        self._token_max_attempts = self._request_max_attempts.set(self.max_attempts)
-
-        # track this one from here on
+        self._updater_failed = False
+        # initialize tracking if not started yet
+        if not self.update_start:
+            self.update_start = self.previous_done_at = time.monotonic()
+            self.dead_line = self.max_delay + self.update_start
+            self.updaters_count = len(updaters)
+            # initial not-started for each updater
+            self.update_result["updaters"].update(
+                {
+                    type(updater).__name__: {
+                        "status": "not-started",
+                        "log": "not-started",
+                    }
+                    for updater in updaters
+                }
+            )
         self.track_updater = self.update_result["updaters"][self._updater]
         self.updaters_started += 1
         self.track_updater.update(
             {"log": f"{self._updaters_count_log}", "status": "started"}
         )
 
-    def updater_done(self) -> None:
-        """Register active updater as successfully done."""
-        self.updaters_successful += 1
-        self.track_updater.update(
-            {"log": f"{self._updaters_count_log}", "status": "done"}
+        token_on_deadline = request_on_deadline.set(
+            self.continue_update and self.update_on_deadline
         )
+        token_deadline = request_deadline.set(
+            self.dead_line if (self.continue_update and self.update_on_deadline) else 0
+        )
+        token_max_delay = request_max_delay.set(self.max_delay)
+        token_max_attempts = request_max_attempts.set(self.max_attempts)
+
+        yield
+
+        request_on_deadline.reset(token_on_deadline)
+        request_deadline.reset(token_deadline)
+        request_max_delay.reset(token_max_delay)
+        request_max_attempts.reset(token_max_attempts)
+
+        if not self._updater_failed:
+            """Register active updater as successfully done."""
+            self.updaters_successful += 1
+            self.track_updater.update(
+                {"log": f"{self._updaters_count_log}", "status": "done"}
+            )
 
     def raise_or_continue(self, err: BaseException) -> bool:
         """
@@ -218,6 +206,7 @@ class EnvoyUpdateTracker:
         """
         should_raise: bool = False
         self.done_at = time.monotonic()
+        self._updater_failed = True
 
         if isinstance(err, EnvoyDeadlineExceeded):
             # signal from request it found time expired
@@ -259,14 +248,6 @@ class EnvoyUpdateTracker:
         # signal raise if not in continue_update mode
         # or if error must raise anyhow
         return bool(not self.continue_update or should_raise)
-
-    def loop_cleanup(self) -> None:
-        """Cleanup in finally stage of try inside loop."""
-        # reset contextVars set in loop prep
-        self._request_on_deadline.reset(self._token_on_deadline)
-        self._request_deadline.reset(self._token_deadline)
-        self._request_max_delay.reset(self._token_max_delay)
-        self._request_max_attempts.reset(self._token_max_attempts)
 
     def loop_exit(self) -> bool:
         """
@@ -349,7 +330,7 @@ class EnvoyUpdateTracker:
             return False
         return True
 
-    def end(self) -> bool:
+    def verify_result(self) -> bool:
         """
         End of update run, check for partial data to signal. This is
         after _validate_update.

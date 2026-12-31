@@ -5,7 +5,6 @@ import time
 from asyncio import CancelledError
 from collections import deque
 from collections.abc import Awaitable, Callable
-from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import replace
 from functools import cached_property, partial
@@ -32,7 +31,13 @@ from tenacity.wait import WaitBaseT
 from pyenphase.anonymization import anonymize_serials
 from pyenphase.models.dry_contacts import DryContactStatus
 from pyenphase.models.home import EnvoyInterfaceInformation
-from pyenphase.update_tracker import EnvoyUpdateTracker
+from pyenphase.update_tracker import (
+    EnvoyUpdateTracker,
+    request_deadline,
+    request_max_attempts,
+    request_max_delay,
+    request_on_deadline,
+)
 
 from .auth import (
     EnvoyAuth,
@@ -167,14 +172,14 @@ def get_updaters() -> list[type[EnvoyUpdater]]:
     return UPDATERS
 
 
-# signals request() must check if time deadline is not exceeded before executing the request
-request_on_deadline: ContextVar[bool] = ContextVar("request_on_deadline", default=False)
-# if request on deadline is set, use this value as the deadline, used by update()
-request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0)
-# override for request max_delay
-request_max_delay: ContextVar[int | float] = ContextVar("request_max_delay")
-# override for request max_attempts
-request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
+# # signals request() must check if time deadline is not exceeded before executing the request
+# request_on_deadline: ContextVar[bool] = ContextVar("request_on_deadline", default=False)
+# # if request on deadline is set, use this value as the deadline, used by update()
+# request_deadline: ContextVar[float] = ContextVar("request_deadline", default=0.0)
+# # override for request max_delay
+# request_max_delay: ContextVar[int | float] = ContextVar("request_max_delay")
+# # override for request max_attempts
+# request_max_attempts: ContextVar[int] = ContextVar("request_max_attempts")
 
 
 class Envoy:
@@ -1164,49 +1169,32 @@ class Envoy:
                 try:
                     await self.probe()
                 except (Exception, CancelledError) as err:
-                    # register probe error in last result
+                    # register probe error in last update result
                     utrack.set_err("Probe", err)
                     raise
 
             data = EnvoyData()
 
-            # Now any needed probe is done prepare the collect
-            utrack.updater_loop_prep(self._updaters)
-
             for updater in self._updaters:
-                # let update_tracker start its logic
-                utrack.updater_start(
-                    updater=updater,
-                    request_on_deadline=request_on_deadline,
-                    request_deadline=request_deadline,
-                    request_max_delay=request_max_delay,
-                    request_max_attempts=request_max_attempts,
-                )
-                try:
-                    await updater.update(data)
-                    # change status to done
-                    utrack.updater_done()
+                with utrack.request_overrides(updater=updater, updaters=self._updaters):
+                    try:
+                        await updater.update(data)
+                    except (
+                        TimeoutError,
+                        aiohttp.ClientError,
+                    ) as err:
+                        # register errors in results and verify to raise or continue
+                        if utrack.raise_or_continue(err):
+                            raise EnvoyCommunicationError(utrack.err_msg) from err
 
-                except (
-                    TimeoutError,
-                    aiohttp.ClientError,
-                ) as err:
-                    # register errors in results and verify raise
-                    if utrack.raise_or_continue(err):
-                        raise EnvoyCommunicationError(utrack.err_msg) from err
-
-                except (Exception, CancelledError) as err:
-                    # always raise, register error in updater last result
-                    utrack.raise_or_continue(err)
-                    raise
-
-                finally:
-                    utrack.loop_cleanup()
+                    except (Exception, CancelledError) as err:
+                        # always raise, register error in updater last result
+                        utrack.raise_or_continue(err)
+                        raise
 
                 if utrack.loop_exit():
-                    # update status as one more updater is done
-                    # in continue_update with limit_update_to_delay
-                    # mode check time and break if expired
+                    # exit loop if in continue_update mode with
+                    # limit_update_to_delay mode and time expired
                     break
 
             if not utrack.loop_evaluate():
@@ -1215,9 +1203,9 @@ class Envoy:
 
             self._validate_update(data, update_tracker=utrack)
 
-            if not utrack.end():
-                # evaluate overall status, raise if in continue_update
-                # mode and only partial data
+            if not utrack.verify_result():
+                # evaluate overall status, raise if no success or
+                # only partial data available in continue_update mode
                 raise EnvoyPartialUpdate(
                     "Partial update, not all data was updated.",
                     deepcopy(utrack.update_result),
