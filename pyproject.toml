@@ -77,6 +77,7 @@ addopts = "-v -Wdefault --cov=pyenphase --cov-report=term-missing:skip-covered -
 pythonpath = ["src"]
 timeout = 5
 timeout_method = "thread"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]
 branch = true
