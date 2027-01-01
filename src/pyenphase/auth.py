@@ -6,10 +6,25 @@ from typing import Any, cast
 import aiohttp
 import jwt
 import orjson
-from tenacity import retry, retry_if_exception_type, wait_random_exponential
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    stop_after_delay,
+    wait_random_exponential,
+)
 
-from .const import LOCAL_TIMEOUT, URL_AUTH_CHECK_JWT
-from .exceptions import EnvoyAuthenticationError, EnvoyAuthenticationRequired
+from .const import (
+    LOCAL_TIMEOUT,
+    MAX_PROBE_REQUEST_ATTEMPTS,
+    MAX_PROBE_REQUEST_DELAY,
+    URL_AUTH_CHECK_JWT,
+)
+from .exceptions import (
+    EnvoyAuthenticationError,
+    EnvoyAuthenticationRequired,
+    EnvoyCommunicationError,
+)
 from .ssl import SSL_CONTEXT
 from .utilities import translate_client_closed
 
@@ -116,10 +131,16 @@ class EnvoyTokenAuth(EnvoyAuth):
         can be accessed using the token property. Token is not stored persistent,
         caller should store and specify token over restarts.
 
+        Each request will retry up to :any:`MAX_PROBE_REQUEST_ATTEMPTS` times
+        or :any:`MAX_PROBE_REQUEST_DELAY` sec elapsed at next try, which
+        ever comes first on connection errors.
+
         :param client: an aiohttp ClientSession to communicate with the local Envoy,
         :raises EnvoyAuthenticationError: Authentication failed with the local Envoy
             or no token could be obtained from Enlighten cloud due to error,
             missing parameters or Enlighten account issue.
+        :raises EnvoyCommunicationError: if connection to the local Envoy or
+            Enlighten cloud still fails once retries are exhausted
 
         """
         if not self._token:
@@ -131,11 +152,19 @@ class EnvoyTokenAuth(EnvoyAuth):
                 "Unable to obtain token for Envoy authentication."
             )
 
-        await self._check_jwt(client)
+        try:
+            await self._check_jwt(client)
+        except aiohttp.ClientError as err:
+            raise EnvoyCommunicationError(
+                f"Unable to connect to Envoy to verify token: {err!s}"
+            ) from err
 
     @retry(
         retry=retry_if_exception_type(aiohttp.ClientError),
         wait=wait_random_exponential(multiplier=2, max=3),
+        stop=stop_after_delay(MAX_PROBE_REQUEST_DELAY)
+        | stop_after_attempt(MAX_PROBE_REQUEST_ATTEMPTS),
+        reraise=True,
     )
     async def _check_jwt(self, client: aiohttp.ClientSession) -> None:
         """Check the JWT token for Envoy authentication."""
@@ -173,14 +202,19 @@ class EnvoyTokenAuth(EnvoyAuth):
             connector=aiohttp.TCPConnector(ssl=SSL_CONTEXT), timeout=timeout
         ) as cloud_client:
             # Login to Enlighten to obtain a session ID
-            response = await self._post_json_with_cloud_client(
-                cloud_client,
-                self.JSON_LOGIN_URL,
-                data={
-                    "user[email]": self.cloud_username,
-                    "user[password]": self.cloud_password,
-                },
-            )
+            try:
+                response = await self._post_json_with_cloud_client(
+                    cloud_client,
+                    self.JSON_LOGIN_URL,
+                    data={
+                        "user[email]": self.cloud_username,
+                        "user[password]": self.cloud_password,
+                    },
+                )
+            except aiohttp.ClientError as err:
+                raise EnvoyCommunicationError(
+                    f"Unable to connect to Enlighten to login: {err!s}"
+                ) from err
             if response.status != 200:
                 text = await response.text()
                 raise EnvoyAuthenticationError(
@@ -218,6 +252,10 @@ class EnvoyTokenAuth(EnvoyAuth):
                     "No session id in Enlighten login reply, disable Multi Factor Authentication if enabled, "
                     f"status: {response.status}, received {response_json.keys()}"
                 ) from err
+            except aiohttp.ClientError as err:
+                raise EnvoyCommunicationError(
+                    f"Unable to connect to Enlighten to obtain token: {err!s}"
+                ) from err
 
             if response.status != 200:
                 text = await response.text()
@@ -239,6 +277,13 @@ class EnvoyTokenAuth(EnvoyAuth):
         caller should store it after refresh and specify token
         over restarts.
 
+        Connection errors are retried as described in :py:meth:`setup`.
+
+        :raises EnvoyAuthenticationError: no token could be obtained from
+            Enlighten cloud due to error, missing parameters or Enlighten
+            account issue.
+        :raises EnvoyCommunicationError: if connection to the Enlighten cloud
+            still fails once retries are exhausted
         """
         self._token = await self._obtain_token()
 
@@ -277,6 +322,9 @@ class EnvoyTokenAuth(EnvoyAuth):
     @retry(
         retry=retry_if_exception_type(aiohttp.ClientError),
         wait=wait_random_exponential(multiplier=2, max=3),
+        stop=stop_after_delay(MAX_PROBE_REQUEST_DELAY)
+        | stop_after_attempt(MAX_PROBE_REQUEST_ATTEMPTS),
+        reraise=True,
     )
     async def _post_json_with_cloud_client(
         self,

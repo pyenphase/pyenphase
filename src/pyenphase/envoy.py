@@ -362,6 +362,8 @@ class Envoy:
         :raises EnvoyAuthenticationRequired: Authentication failed with the local Envoy,
             provided token is expired or no token could be obtained from Enlighten cloud
             due to error or missing parameters.
+        :raises EnvoyCommunicationError: if connection to the local Envoy or Enlighten
+            cloud still fails once retries are exhausted during token authentication
         """
         if self._firmware.version < AUTH_TOKEN_MIN_VERSION:
             # Envoy firmware using old envoy/installer authentication
