@@ -10,10 +10,12 @@ import aiohttp
 import jwt
 import pytest
 from aioresponses import aioresponses
+from tenacity import wait_none
 
 from pyenphase import Envoy, EnvoyTokenAuth
 from pyenphase.auth import EnvoyLegacyAuth
 from pyenphase.const import (
+    MAX_PROBE_REQUEST_ATTEMPTS,
     URL_AUTH_CHECK_JWT,
     URL_DEVICE_DATA,
     URL_PRODUCTION_INVERTERS,
@@ -23,6 +25,7 @@ from pyenphase.exceptions import (
     EnvoyAuthenticationError,
     EnvoyAuthenticationRequired,
     EnvoyClientClosedError,
+    EnvoyCommunicationError,
 )
 
 from .common import (
@@ -324,6 +327,55 @@ async def test_jwt_session_closed_with_7_6_175_standard(
     await test_client_session.close()
     with pytest.raises(EnvoyClientClosedError):
         await envoy.authenticate("username", "password", token=token)
+
+
+@pytest.mark.parametrize(
+    ("failures", "expect_error"),
+    [(1, False), (MAX_PROBE_REQUEST_ATTEMPTS, True)],
+)
+@pytest.mark.parametrize(
+    ("method", "url", "error"),
+    [
+        ("post", EnvoyTokenAuth.JSON_LOGIN_URL, "Unable to connect to Enlighten"),
+        ("post", EnvoyTokenAuth.TOKEN_URL, "Unable to connect to Enlighten"),
+        ("get", f"https://127.0.0.1{URL_AUTH_CHECK_JWT}", "Unable to connect to Envoy"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_connection_error_retries_are_limited(
+    method: str,
+    url: str,
+    error: str,
+    failures: int,
+    expect_error: bool,
+    mock_aioresponse: aioresponses,
+    test_client_session: aiohttp.ClientSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test token authentication stops retrying if connection errors persist."""
+    for func in (
+        EnvoyTokenAuth._check_jwt,
+        EnvoyTokenAuth._post_json_with_cloud_client,
+    ):
+        monkeypatch.setattr(func.retry, "wait", wait_none())
+
+    # Connection fails first, any attempt after that is successful
+    for _ in range(failures):
+        getattr(mock_aioresponse, method)(
+            url, exception=aiohttp.ServerDisconnectedError()
+        )
+    start_7_firmware_mock(mock_aioresponse)
+
+    auth = EnvoyTokenAuth("127.0.0.1", "username", "password", "123456789012")
+    if not expect_error:
+        await auth.setup(test_client_session)
+        assert auth.token == "token"
+        return
+
+    # An outage should not be reported as an authentication failure
+    with pytest.raises(EnvoyCommunicationError, match=error) as exc_info:
+        await auth.setup(test_client_session)
+    assert isinstance(exc_info.value.__cause__, aiohttp.ServerDisconnectedError)
 
 
 @pytest.mark.asyncio

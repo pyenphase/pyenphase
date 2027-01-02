@@ -91,6 +91,14 @@ These settings apply to each {py:meth}`~pyenphase.Envoy.request` call. Each one 
 
 The first 2 options may lead to a longer time for the {py:meth}`~pyenphase.Envoy.request` call to completely time out. The third one may result is missed data more often. Be aware changing timeout will affect all type of requests [^requests].
 
+(authentication_retry_policies_doc)=
+
+## Authentication retry policy
+
+Requests made for token authentication, to the Enlighten cloud to obtain a token and to the Envoy to verify it, are retried on aiohttp.ClientError. Each request is tried up to {py:attr}`~pyenphase.const.MAX_PROBE_REQUEST_ATTEMPTS` times, and no new retry is started once {py:attr}`~pyenphase.const.MAX_PROBE_REQUEST_DELAY` seconds have elapsed. These limits are not changed by {py:meth}`~pyenphase.Envoy.set_retry_policy`.
+
+If the connection still fails, {py:class}`~pyenphase.exceptions.EnvoyCommunicationError` is raised. {py:class}`~pyenphase.exceptions.EnvoyAuthenticationError` is raised when the Envoy or Enlighten did reply, but authentication failed. A TimeoutError because the total time for a single request expired is not retried and raised as is.
+
 (update_retry_policies_doc)=
 
 ## Update retry policy
